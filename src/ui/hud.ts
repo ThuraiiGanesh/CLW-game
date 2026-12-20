@@ -8,7 +8,6 @@ export interface HudCallbacks {
   onToggleDpad: () => void;
   onToggleMute: () => void;
   onOpenPass: () => void;
-  onWalkToStation: (id: MissionId) => void;
   onTalkNearby: () => void;
   onDpadDirection: (dir: Facing | null) => void;
 }
@@ -18,6 +17,7 @@ export interface HudController {
   update: (state: {
     completedIds: MissionId[];
     totalScore: number;
+    currentStopIndex: number;
     nearbyStationId: MissionId | null;
     muted: boolean;
     showDpad: boolean;
@@ -39,7 +39,6 @@ export function createHud(callbacks: HudCallbacks): HudController {
   root.style.position = 'absolute';
   root.style.inset = '0';
 
-  // Top bar
   const topBar = document.createElement('div');
   topBar.className = 'hud-top';
 
@@ -47,7 +46,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
   progressBtn.type = 'button';
   progressBtn.className = 'hud-progress-btn';
   progressBtn.dataset.testid = 'progress-btn';
-  progressBtn.setAttribute('aria-label', 'Open Campus Street Guide');
+  progressBtn.setAttribute('aria-label', 'Open Route Log');
   progressBtn.addEventListener('click', () => callbacks.onToggleGuide());
 
   const progressRow = document.createElement('div');
@@ -73,7 +72,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
   scoreBadge.textContent = '★ 0 PTS';
   const progressSub = document.createElement('span');
   progressSub.className = 'hud-progress-sub';
-  progressSub.textContent = 'MAP GUIDE';
+  progressSub.textContent = 'ROUTE LOG';
   metaRow.append(scoreBadge, progressSub);
 
   progressBtn.append(progressRow, metaRow);
@@ -124,13 +123,12 @@ export function createHud(callbacks: HudCallbacks): HudController {
   actions.append(passBtn, lbBtn, helpBtn, dpadToggle, muteBtn);
   topBar.append(progressBtn, actions);
 
-  // Bottom contextual bar
   const bottomBar = document.createElement('div');
   bottomBar.className = 'hud-bottom';
 
   const hintPill = document.createElement('div');
   hintPill.className = 'hud-hint-pill';
-  hintPill.textContent = 'Tap a glowing [ ! ] shop or the ground to walk';
+  hintPill.textContent = 'Slide & hold anywhere to walk → Stop 1: BobaDrop';
 
   const talkBtn = document.createElement('button');
   talkBtn.type = 'button';
@@ -141,7 +139,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
 
   bottomBar.append(hintPill, talkBtn);
 
-  // Virtual D-Pad Layer
+  // Optional Virtual D-Pad Layer
   const dpadLayer = document.createElement('div');
   dpadLayer.className = 'dpad-layer';
   dpadLayer.hidden = true;
@@ -200,7 +198,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
 
   dpadLayer.append(pad, actionBtn);
 
-  // Street Guide Drawer
+  // Route Log Drawer (read-only milestone tracker — NO teleport!)
   const drawerBackdrop = document.createElement('div');
   drawerBackdrop.className = 'drawer-backdrop';
   drawerBackdrop.hidden = true;
@@ -212,17 +210,17 @@ export function createHud(callbacks: HudCallbacks): HudController {
   drawer.className = 'guide-drawer';
   drawer.setAttribute('role', 'dialog');
   drawer.setAttribute('aria-modal', 'true');
-  drawer.setAttribute('aria-label', 'Campus Street Guide');
+  drawer.setAttribute('aria-label', 'Route Log');
 
   const drawerHeader = document.createElement('div');
   drawerHeader.className = 'guide-header';
   const drawerTitle = document.createElement('h2');
   drawerTitle.className = 'guide-title';
-  drawerTitle.textContent = 'STREET GUIDE';
+  drawerTitle.textContent = 'ROUTE LOG';
   const closeDrawer = document.createElement('button');
   closeDrawer.type = 'button';
   closeDrawer.className = 'modal-close-btn';
-  closeDrawer.setAttribute('aria-label', 'Close guide');
+  closeDrawer.setAttribute('aria-label', 'Close route log');
   closeDrawer.textContent = '✕';
   closeDrawer.addEventListener('click', () => callbacks.onToggleGuide());
   drawerHeader.append(drawerTitle, closeDrawer);
@@ -232,12 +230,11 @@ export function createHud(callbacks: HudCallbacks): HudController {
 
   const guideFooter = document.createElement('div');
   guideFooter.className = 'guide-footer';
-  guideFooter.textContent = 'Tap any station to auto-walk directly there.';
+  guideFooter.textContent = 'Slide your finger on screen to walk the trail & unlock each gate!';
 
   drawer.append(drawerHeader, guideList, guideFooter);
   drawerBackdrop.append(drawer);
 
-  // Toast element
   const toastEl = document.createElement('div');
   toastEl.className = 'toast';
   toastEl.setAttribute('role', 'status');
@@ -247,37 +244,36 @@ export function createHud(callbacks: HudCallbacks): HudController {
 
   root.append(topBar, bottomBar, dpadLayer, drawerBackdrop, toastEl);
 
-  const renderGuideItems = (completedIds: MissionId[]) => {
+  const renderGuideItems = (completedIds: MissionId[], currentStopIndex: number) => {
     const doneSet = new Set(completedIds);
     guideList.replaceChildren();
-    for (const m of MISSIONS) {
+    MISSIONS.forEach((m, idx) => {
       const done = doneSet.has(m.id);
+      const isCurrent = idx === currentStopIndex;
       const li = document.createElement('li');
-      li.className = `guide-item${done ? ' is-done' : ''}`;
+      li.className = `guide-item${done ? ' is-done' : ''}${isCurrent ? ' is-current' : ''}`;
 
       const info = document.createElement('div');
       info.className = 'guide-item-info';
       const name = document.createElement('div');
       name.className = 'guide-item-name';
-      name.textContent = `${m.badgeIcon} ${m.stationName}`;
+      name.textContent = `${m.order}. ${m.badgeIcon} ${m.stationName}`;
       const topic = document.createElement('div');
       topic.className = 'guide-item-topic';
-      topic.textContent = done ? `✓ Cleared · ${m.badgeName}` : m.topic;
+      topic.textContent = done
+        ? `✓ Cleared · ${m.badgeName}`
+        : isCurrent
+          ? `▶ Current Stop · ${m.topic}`
+          : `🔒 Clear Stop ${m.order - 1} to unlock`;
       info.append(name, topic);
 
-      const goBtn = document.createElement('button');
-      goBtn.type = 'button';
-      goBtn.className = `px-btn guide-go-btn ${done ? 'px-btn--jade' : 'px-btn--primary'}`;
-      goBtn.dataset.testid = `guide-go-${m.id}`;
-      goBtn.textContent = done ? 'VIEW' : 'WALK';
-      goBtn.addEventListener('click', () => {
-        callbacks.onToggleGuide();
-        callbacks.onWalkToStation(m.id);
-      });
+      const chip = document.createElement('span');
+      chip.className = `route-status-chip${done ? ' is-done' : isCurrent ? ' is-current' : ''}`;
+      chip.textContent = done ? 'DONE' : isCurrent ? 'NEXT' : 'LOCKED';
 
-      li.append(info, goBtn);
+      li.append(info, chip);
       guideList.append(li);
-    }
+    });
   };
 
   return {
@@ -311,20 +307,22 @@ export function createHud(callbacks: HudCallbacks): HudController {
         );
         const sub = document.createElement('span');
         sub.className = 'hud-talk-sub';
-        sub.textContent = done ? `Cleared · ${m.badgeName}` : m.topic;
+        sub.textContent = done ? `Cleared · ${m.badgeName}` : `Stop ${m.order}/6 · ${m.topic}`;
         talkBtn.append(line1, sub);
       } else {
         talkBtn.hidden = true;
         hintPill.hidden = false;
-        hintPill.textContent =
-          count === MISSIONS.length
-            ? 'All 6 cleared! Tap PASS to claim your prize.'
-            : 'Tap any glowing [ ! ] shop or the ground to walk';
+        if (count === MISSIONS.length) {
+          hintPill.textContent = 'All 6 cleared! Tap PASS to claim your prize.';
+        } else {
+          const next = MISSIONS[state.currentStopIndex];
+          hintPill.textContent = `Stop ${next.order}/6: Slide & hold to walk → ${next.shortName}`;
+        }
       }
 
       drawerBackdrop.hidden = !state.guideOpen;
       if (state.guideOpen) {
-        renderGuideItems(state.completedIds);
+        renderGuideItems(state.completedIds, state.currentStopIndex);
       }
     },
     showToast(message, durationMs = 2400) {

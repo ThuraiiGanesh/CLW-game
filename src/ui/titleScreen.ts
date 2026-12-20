@@ -1,6 +1,8 @@
 import { MISSIONS } from '../data/missions';
 import type { VisitorProfile } from '../state/progress';
-import { isValidPhone, normalizePhone } from '../state/scoring';
+
+const NP_CLW_URL =
+  'https://www.np.edu.sg/schools-courses/academic-schools/school-of-infocomm-technology/diploma-in-computing-with-law';
 
 export function createTitleScreen(options: {
   existingProfile: VisitorProfile | null;
@@ -33,7 +35,7 @@ export function createTitleScreen(options: {
 
   const subtitle = document.createElement('p');
   subtitle.className = 'title-subtitle';
-  subtitle.textContent = 'Sign in to join NP LegalTech Street & compete for the Top 3!';
+  subtitle.textContent = 'Follow the route, scan 6 tech-law traps, and climb the Top 3!';
 
   const form = document.createElement('form');
   form.className = 'checkin-form';
@@ -76,38 +78,6 @@ export function createTitleScreen(options: {
   schoolInput.value = options.existingProfile?.school ?? '';
   schoolGroup.append(schoolLabel, schoolInput);
 
-  // Phone input (optional for casual, needed for Top 3 Grand Prize)
-  const phoneGroup = document.createElement('div');
-  phoneGroup.className = 'checkin-field';
-  const phoneLabel = document.createElement('label');
-  phoneLabel.className = 'checkin-label';
-  phoneLabel.htmlFor = 'checkin-phone';
-  phoneLabel.textContent = 'Phone (optional — for Top 3 Grand Prize)';
-  const phoneInput = document.createElement('input');
-  phoneInput.id = 'checkin-phone';
-  phoneInput.type = 'tel';
-  phoneInput.inputMode = 'tel';
-  phoneInput.className = 'checkin-input';
-  phoneInput.dataset.testid = 'checkin-phone';
-  phoneInput.placeholder = 'e.g. 9123 4567 (kept private)';
-  phoneInput.maxLength = 16;
-  phoneInput.autocomplete = 'tel';
-  phoneInput.value = options.existingProfile?.phone ?? '';
-  phoneGroup.append(phoneLabel, phoneInput);
-
-  // PDPA Consent Checkbox
-  const consentLabel = document.createElement('label');
-  consentLabel.className = 'checkin-consent';
-  const consentBox = document.createElement('input');
-  consentBox.type = 'checkbox';
-  consentBox.className = 'checkin-checkbox';
-  consentBox.dataset.testid = 'checkin-consent';
-  consentBox.checked = options.existingProfile?.pdpaConsent ?? false;
-  const consentText = document.createElement('span');
-  consentText.textContent =
-    'PDPA: My name & school may appear on the leaderboard. My phone stays private and is used only to contact Top 3 winners (deleted after Open House).';
-  consentLabel.append(consentBox, consentText);
-
   const errorBox = document.createElement('div');
   errorBox.className = 'checkin-error';
   errorBox.dataset.testid = 'checkin-error';
@@ -120,17 +90,15 @@ export function createTitleScreen(options: {
   playBtn.dataset.testid = 'play-btn';
   playBtn.textContent =
     options.existingProfile && options.completedCount > 0 && options.completedCount < MISSIONS.length
-      ? `CONTINUE QUEST (${options.completedCount}/${MISSIONS.length})`
+      ? `CONTINUE (${options.completedCount}/${MISSIONS.length})`
       : options.existingProfile && options.completedCount === MISSIONS.length
-        ? 'OPEN STREET (6/6)'
+        ? 'OPEN TRAIL (6/6)'
         : 'SIGN IN & PLAY';
 
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const name = nameInput.value.trim();
     const school = schoolInput.value.trim();
-    const normalizedPhone = normalizePhone(phoneInput.value);
-    const consent = consentBox.checked;
 
     if (!name) {
       errorBox.textContent = 'Please enter your name or nickname to start!';
@@ -138,30 +106,16 @@ export function createTitleScreen(options: {
       nameInput.focus();
       return;
     }
-    if (normalizedPhone && !isValidPhone(normalizedPhone)) {
-      errorBox.textContent = 'Please enter a valid phone number (8–15 digits), or leave it blank.';
-      errorBox.hidden = false;
-      phoneInput.focus();
-      return;
-    }
-    if (normalizedPhone && !consent) {
-      errorBox.textContent = 'Please tick the PDPA consent box to include your phone for the Grand Prize.';
-      errorBox.hidden = false;
-      consentBox.focus();
-      return;
-    }
 
     errorBox.hidden = true;
     options.onCheckIn({
       name: name.slice(0, 24),
       school: school.slice(0, 40),
-      phone: normalizedPhone,
-      pdpaConsent: consent,
       signedInAt: options.existingProfile?.signedInAt ?? Date.now(),
     });
   });
 
-  form.append(nameGroup, schoolGroup, phoneGroup, consentLabel, errorBox, playBtn);
+  form.append(nameGroup, schoolGroup, errorBox, playBtn);
 
   const secondaryRow = document.createElement('div');
   secondaryRow.className = 'title-secondary-row';
@@ -175,28 +129,15 @@ export function createTitleScreen(options: {
 
   secondaryRow.append(lbBtn);
 
-  const infoToggle = document.createElement('button');
-  infoToggle.type = 'button';
-  infoToggle.className = 'title-info-toggle';
-  infoToggle.setAttribute('aria-expanded', 'false');
-  infoToggle.textContent = 'What is Computing with Law?';
+  const infoLink = document.createElement('a');
+  infoLink.href = NP_CLW_URL;
+  infoLink.target = '_blank';
+  infoLink.rel = 'noopener noreferrer';
+  infoLink.className = 'title-info-toggle';
+  infoLink.dataset.testid = 'np-clw-link';
+  infoLink.textContent = 'What is Computing with Law? ↗';
 
-  const infoPanel = document.createElement('div');
-  infoPanel.className = 'title-info-panel';
-  infoPanel.hidden = true;
-  infoPanel.innerHTML = `
-    <div><strong>Computing:</strong> Build software, apps, and automated safeguards.</div>
-    <div><strong>Singapore Law:</strong> Apply PDPA privacy, copyright, contracts &amp; cyber law.</div>
-    <div><strong>LegalTech &amp; AI:</strong> Create smart tools that catch legal risks fast.</div>
-  `;
-
-  infoToggle.addEventListener('click', () => {
-    const open = infoPanel.hidden;
-    infoPanel.hidden = !open;
-    infoToggle.setAttribute('aria-expanded', String(open));
-  });
-
-  card.append(badges, logo, subtitle, form, secondaryRow, infoToggle, infoPanel);
+  card.append(badges, logo, subtitle, form, secondaryRow, infoLink);
   overlay.append(card);
 
   queueMicrotask(() => (options.existingProfile ? playBtn.focus() : nameInput.focus()));

@@ -20,7 +20,7 @@ export function createNoticeboardModal(options: {
   const greeting = document.createElement('p');
   greeting.className = 'noticeboard-sub';
   greeting.textContent = options.playerName
-    ? `Welcome, ${options.playerName}! Read how to win the Top 3:`
+    ? `Welcome, ${options.playerName}! Read how to clear the route:`
     : 'How to play & win the Top 3 Grand Prize:';
   header.append(heading, greeting);
 
@@ -29,10 +29,10 @@ export function createNoticeboardModal(options: {
   notes.innerHTML = `
     <div class="pinned-note">
       <span class="pin-tack" aria-hidden="true"></span>
-      <div class="note-icon" aria-hidden="true">🚶</div>
+      <div class="note-icon" aria-hidden="true">🕹️</div>
       <div class="note-copy">
-        <strong>1. Explore &amp; Tap [ ! ]</strong>
-        <span>Walk to all 6 shops on NP LegalTech Street. Tap any shop, ground tile, or use D-Pad / Map Guide.</span>
+        <strong>1. Follow the Route</strong>
+        <span>Slide &amp; hold your finger anywhere on screen (or use D-Pad / Arrow Keys) to follow the golden arrows from Stop 1 to Stop 6!</span>
       </div>
     </div>
     <div class="pinned-note">
@@ -40,15 +40,15 @@ export function createNoticeboardModal(options: {
       <div class="note-icon" aria-hidden="true">🔍</div>
       <div class="note-copy">
         <strong>2. Run LegalTech Scanner</strong>
-        <span>Hit Scan first to reveal the Singapore law trap before answering. Zero textbook walls!</span>
+        <span>Clear each stop to unlock the gate ahead! Hit Scan first to reveal the Singapore law trap before answering.</span>
       </div>
     </div>
     <div class="pinned-note">
       <span class="pin-tack" aria-hidden="true"></span>
       <div class="note-icon" aria-hidden="true">⏱️</div>
       <div class="note-copy">
-        <strong>3. Fast + Correct = Max Points</strong>
-        <span>A <strong>25s timer</strong> starts after scanning. 1st-try right = <strong>100–200 pts</strong>. Wrong or timeout = <strong>0 pts</strong> (retry still earns your badge!).</span>
+        <strong>3. Fast + Correct = Top 3!</strong>
+        <span>A <strong>25s timer</strong> starts after scanning. Answer choices are scrambled! 1st-try right = <strong>100–200 pts</strong>; wrong = <strong>0 pts</strong>.</span>
       </div>
     </div>
   `;

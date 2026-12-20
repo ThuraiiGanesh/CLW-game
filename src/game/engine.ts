@@ -1,10 +1,12 @@
 import { sfx } from '../audio/sfx';
-import { MISSION_MAP, type MissionId } from '../data/missions';
+import { MISSION_MAP, MISSIONS, type MissionId } from '../data/missions';
 import { getBuildings } from './buildings';
 import {
   MAP_COLS,
   MAP_PROPS,
   MAP_ROWS,
+  ROUTE_ARROWS,
+  ROUTE_GATES,
   SPAWN_TILE,
   STATION_MAP,
   STATIONS,
@@ -13,17 +15,19 @@ import {
   WORLD_WIDTH,
   buildCollisionGrid,
   getMapAssets,
+  type RouteGateDef,
   type StationDef,
   type TileCoord,
 } from './map';
 import { ParticlePool } from './particles';
-import { findNearestWalkable, findPath, resolveStationAtPixel } from './pathfinding';
+import { resolveStationAtPixel } from './pathfinding';
 import { drawPixelShadow } from './pixelArt';
 import { getSpriteBank, type Facing } from './sprites';
 
 export interface EngineCallbacks {
   onOpenStation: (id: MissionId) => void;
   onNearbyStationChange: (id: MissionId | null) => void;
+  onGateBlocked: (requiredMissionId: MissionId) => void;
   onFirstMove: () => void;
 }
 
@@ -34,16 +38,31 @@ export interface GameSnapshot {
   moving: boolean;
   nearbyStationId: MissionId | null;
   completedIds: MissionId[];
+  currentStopIndex: number;
+  joystickActive: boolean;
   scale: number;
 }
 
-const MOVE_SPEED = 86; // world px/sec (~5.4 tiles/sec, crisp Pokémon run feel)
+interface FloatingJoystick {
+  pointerId: number;
+  originX: number;
+  originY: number;
+  currX: number;
+  currY: number;
+  dx: number;
+  dy: number;
+}
+
+const MOVE_SPEED = 96; // world px/sec — snappy finger-joystick movement
+const JOYSTICK_MAX_RADIUS = 42;
+const JOYSTICK_DEADZONE = 6;
 
 export class GameEngine {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
   private callbacks: EngineCallbacks;
 
+  private completedIds = new Set<MissionId>();
   private blocked = buildCollisionGrid();
   private mapAssets = getMapAssets();
   private buildings = getBuildings();
@@ -56,6 +75,7 @@ export class GameEngine {
   private leafTimer = 0;
   private stepSoundTimer = 0;
   private dustTimer = 0;
+  private gateBumpCooldown = 0;
 
   private playerX = SPAWN_TILE.x * TILE_SIZE + TILE_SIZE / 2;
   private playerY = SPAWN_TILE.y * TILE_SIZE + TILE_SIZE / 2;
@@ -64,19 +84,15 @@ export class GameEngine {
   private isMoving = false;
   private firstMoved = false;
 
-  private path: TileCoord[] = [];
-  private pendingStationId: MissionId | null = null;
-  private tapReticle: { x: number; y: number; life: number } | null = null;
   private nearbyStationId: MissionId | null = null;
-
-  private completedIds = new Set<MissionId>();
   private inputBlocked = false;
   private keys = new Set<string>();
   private dpadDir: Facing | null = null;
+  private joystick: FloatingJoystick | null = null;
 
   private viewW = 390;
   private viewH = 844;
-  private scale = 3;
+  private scale = 2.6;
   private camX = 0;
   private camY = 0;
   private hasInitCamera = false;
@@ -94,6 +110,19 @@ export class GameEngine {
     this.updateNearbyStation();
   }
 
+  private getCurrentStopIndex(): number {
+    for (let i = 0; i < MISSIONS.length; i++) {
+      if (!this.completedIds.has(MISSIONS[i].id)) return i;
+    }
+    return MISSIONS.length;
+  }
+
+  private isStationUnlocked(id: MissionId): boolean {
+    const idx = MISSIONS.findIndex((m) => m.id === id);
+    if (idx <= 0) return true;
+    return this.completedIds.has(MISSIONS[idx - 1].id);
+  }
+
   private exposeDebugHook(): void {
     (window as unknown as Record<string, unknown>).__CLW_GAME__ = {
       getState: (): GameSnapshot => ({
@@ -103,23 +132,22 @@ export class GameEngine {
         moving: this.isMoving,
         nearbyStationId: this.nearbyStationId,
         completedIds: Array.from(this.completedIds),
+        currentStopIndex: this.getCurrentStopIndex(),
+        joystickActive: this.joystick !== null,
         scale: this.scale,
       }),
-      getStationScreenPoint: (id: MissionId): { x: number; y: number } => {
-        const s = STATION_MAP[id];
-        const rect = this.canvas.getBoundingClientRect();
-        const wx = s.npcTile.x * TILE_SIZE + 8;
-        const wy = s.npcTile.y * TILE_SIZE;
-        return {
-          x: rect.left + (wx - this.camX) * this.scale,
-          y: rect.top + (wy - this.camY) * this.scale,
-        };
-      },
-      walkToStation: (id: MissionId) => {
-        this.walkToStation(id);
-      },
       openStation: (id: MissionId) => {
-        this.callbacks.onOpenStation(id);
+        if (this.isStationUnlocked(id)) {
+          this.callbacks.onOpenStation(id);
+        }
+      },
+      placeNearStation: (id: MissionId) => {
+        const s = STATION_MAP[id];
+        this.playerX = s.interactTile.x * TILE_SIZE + TILE_SIZE / 2;
+        this.playerY = s.interactTile.y * TILE_SIZE + TILE_SIZE / 2;
+        this.facing = s.faceOnArrive;
+        this.snapCamera();
+        this.updateNearbyStation();
       },
     };
   }
@@ -130,6 +158,9 @@ export class GameEngine {
     window.addEventListener('keyup', this.handleKeyUp);
     window.addEventListener('blur', this.handleBlur);
     this.canvas.addEventListener('pointerdown', this.handlePointerDown);
+    this.canvas.addEventListener('pointermove', this.handlePointerMove);
+    this.canvas.addEventListener('pointerup', this.handlePointerUp);
+    this.canvas.addEventListener('pointercancel', this.handlePointerUp);
   }
 
   destroy(): void {
@@ -139,6 +170,9 @@ export class GameEngine {
     window.removeEventListener('keyup', this.handleKeyUp);
     window.removeEventListener('blur', this.handleBlur);
     this.canvas.removeEventListener('pointerdown', this.handlePointerDown);
+    this.canvas.removeEventListener('pointermove', this.handlePointerMove);
+    this.canvas.removeEventListener('pointerup', this.handlePointerUp);
+    this.canvas.removeEventListener('pointercancel', this.handlePointerUp);
   }
 
   start(): void {
@@ -154,7 +188,20 @@ export class GameEngine {
   }
 
   setCompletedIds(ids: MissionId[]): void {
-    this.completedIds = new Set(ids);
+    const prev = this.completedIds;
+    const next = new Set(ids);
+    this.completedIds = next;
+    this.blocked = buildCollisionGrid(next);
+
+    // Trigger emerald gate-open burst whenever a gate newly unlocks!
+    for (const gate of ROUTE_GATES) {
+      if (!prev.has(gate.requires) && next.has(gate.requires)) {
+        const gx = ((gate.xStart + gate.xEnd + 1) / 2) * TILE_SIZE;
+        const gy = gate.y * TILE_SIZE + 8;
+        this.particles.spawnConfetti(gx, gy, 24);
+        this.particles.spawnShockwave(gx, gy, '#56D89B', 52);
+      }
+    }
   }
 
   setInputBlocked(blocked: boolean): void {
@@ -162,63 +209,33 @@ export class GameEngine {
     if (blocked) {
       this.keys.clear();
       this.dpadDir = null;
+      this.joystick = null;
     }
   }
 
   setDpadDirection(dir: Facing | null): void {
     this.dpadDir = dir;
     if (dir && !this.inputBlocked) {
-      this.path = [];
-      this.pendingStationId = null;
       this.notifyFirstMove();
     }
   }
 
   interactNearby(): boolean {
-    if (this.inputBlocked) return false;
-    if (!this.nearbyStationId) return false;
+    if (this.inputBlocked || !this.nearbyStationId) return false;
     sfx.unlock();
     sfx.playInteract();
     this.callbacks.onOpenStation(this.nearbyStationId);
     return true;
   }
 
-  walkToStation(id: MissionId): void {
-    const station = STATION_MAP[id];
-    if (!station) return;
-    sfx.unlock();
-    this.notifyFirstMove();
-
-    const start = this.getPlayerTile();
-    if (start.x === station.interactTile.x && start.y === station.interactTile.y) {
-      this.facing = station.faceOnArrive;
-      this.path = [];
-      this.pendingStationId = null;
-      sfx.playInteract();
-      this.callbacks.onOpenStation(id);
-      return;
-    }
-
-    const found = findPath(start, station.interactTile, this.blocked);
-    this.path = found;
-    this.pendingStationId = id;
-    this.tapReticle = {
-      x: station.interactTile.x * TILE_SIZE + 8,
-      y: station.interactTile.y * TILE_SIZE + 8,
-      life: 0.75,
-    };
-  }
-
   celebrateStation(id: MissionId, isGrandFinale = false): void {
     const s = STATION_MAP[id];
     const cx = s.npcTile.x * TILE_SIZE + 8;
     const cy = s.npcTile.y * TILE_SIZE + 4;
-    this.particles.spawnConfetti(cx, cy, isGrandFinale ? 52 : 28);
-    this.particles.spawnShockwave(cx, cy + 8, isGrandFinale ? '#FFD166' : '#56D89B', isGrandFinale ? 120 : 60);
+    this.particles.spawnConfetti(cx, cy, isGrandFinale ? 56 : 28);
+    this.particles.spawnShockwave(cx, cy + 8, isGrandFinale ? '#FFD166' : '#56D89B', isGrandFinale ? 110 : 56);
     if (isGrandFinale) {
-      const hq = STATION_MAP.hq;
-      this.particles.spawnConfetti(hq.npcTile.x * TILE_SIZE + 8, hq.npcTile.y * TILE_SIZE, 40);
-      this.particles.spawnShockwave(WORLD_WIDTH / 2, WORLD_HEIGHT / 2, '#3C85DE', 180);
+      this.particles.spawnShockwave(this.playerX, this.playerY, '#3C85DE', 160);
     }
   }
 
@@ -226,9 +243,8 @@ export class GameEngine {
     this.playerX = SPAWN_TILE.x * TILE_SIZE + TILE_SIZE / 2;
     this.playerY = SPAWN_TILE.y * TILE_SIZE + TILE_SIZE / 2;
     this.facing = 'up';
-    this.path = [];
-    this.pendingStationId = null;
-    this.tapReticle = null;
+    this.joystick = null;
+    this.snapCamera();
     this.updateNearbyStation();
   }
 
@@ -255,19 +271,13 @@ export class GameEngine {
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.ctx.imageSmoothingEnabled = false;
 
-    // Frame the full sunlit campus cleanly on desktop & tablets; crisp neighborhood zoom on phones
-    if (this.viewW >= 900) {
-      const fitX = this.viewW / WORLD_WIDTH;
-      const fitY = this.viewH / WORLD_HEIGHT;
-      this.scale = Math.max(2, Math.min(3, Math.min(fitX, fitY)));
-    } else if (this.viewW >= 700) {
-      const fitX = this.viewW / WORLD_WIDTH;
-      const fitY = this.viewH / WORLD_HEIGHT;
-      this.scale = Math.max(2, Math.min(2.6, Math.min(fitX, fitY)));
-    } else if (this.viewW >= 360) {
-      this.scale = 2.4;
+    // Close-up Pokémon route zoom: player sees one scenic trail zone at a time!
+    if (this.viewW >= 1000) {
+      this.scale = 3;
+    } else if (this.viewW >= 600) {
+      this.scale = 2.8;
     } else {
-      this.scale = 2;
+      this.scale = 2.55;
     }
 
     this.snapCamera();
@@ -276,6 +286,7 @@ export class GameEngine {
   private handleBlur = (): void => {
     this.keys.clear();
     this.dpadDir = null;
+    this.joystick = null;
   };
 
   private handleKeyDown = (e: KeyboardEvent): void => {
@@ -285,8 +296,6 @@ export class GameEngine {
       e.preventDefault();
       sfx.unlock();
       this.keys.add(k);
-      this.path = [];
-      this.pendingStationId = null;
       this.notifyFirstMove();
     } else if (k === 'enter' || k === ' ' || k === 'e') {
       if (this.nearbyStationId) {
@@ -303,39 +312,86 @@ export class GameEngine {
   private handlePointerDown = (e: PointerEvent): void => {
     if (this.inputBlocked) return;
     sfx.unlock();
+
     const rect = this.canvas.getBoundingClientRect();
     const sx = e.clientX - rect.left;
     const sy = e.clientY - rect.top;
     const wx = sx / this.scale + this.camX;
     const wy = sy / this.scale + this.camY;
 
-    this.notifyFirstMove();
-
-    // Direct tap on a building / NPC / floating ! marker
+    // Tapping a nearby unlocked station opens it directly (no auto-walking across the map!)
     const hitStation = resolveStationAtPixel(wx, wy);
-    if (hitStation) {
-      this.walkToStation(hitStation.id);
-      return;
+    if (hitStation && this.isStationUnlocked(hitStation.id)) {
+      const distTiles = Math.hypot(
+        this.playerX / TILE_SIZE - (hitStation.npcTile.x + 0.5),
+        this.playerY / TILE_SIZE - (hitStation.npcTile.y + 0.5),
+      );
+      if (distTiles <= 2.6) {
+        sfx.playInteract();
+        this.callbacks.onOpenStation(hitStation.id);
+        return;
+      }
     }
 
-    // Tap ground tile to walk
-    const tx = Math.max(0, Math.min(MAP_COLS - 1, Math.floor(wx / TILE_SIZE)));
-    const ty = Math.max(0, Math.min(MAP_ROWS - 1, Math.floor(wy / TILE_SIZE)));
-    const goal = findNearestWalkable({ x: tx, y: ty }, this.blocked, 2);
-    if (!goal) return;
-
-    const start = this.getPlayerTile();
-    const found = findPath(start, goal, this.blocked);
-    this.path = found;
-    this.pendingStationId = null;
-    this.tapReticle = {
-      x: goal.x * TILE_SIZE + 8,
-      y: goal.y * TILE_SIZE + 8,
-      life: 0.65,
+    // Start floating virtual joystick anchored right where the player placed their finger!
+    try {
+      this.canvas.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore if unsupported
+    }
+    this.joystick = {
+      pointerId: e.pointerId,
+      originX: sx,
+      originY: sy,
+      currX: sx,
+      currY: sy,
+      dx: 0,
+      dy: 0,
     };
   };
 
+  private handlePointerMove = (e: PointerEvent): void => {
+    if (!this.joystick || e.pointerId !== this.joystick.pointerId) return;
+    const rect = this.canvas.getBoundingClientRect();
+    const sx = e.clientX - rect.left;
+    const sy = e.clientY - rect.top;
+    const rawX = sx - this.joystick.originX;
+    const rawY = sy - this.joystick.originY;
+    const dist = Math.hypot(rawX, rawY);
+
+    if (dist > JOYSTICK_MAX_RADIUS) {
+      this.joystick.currX = this.joystick.originX + (rawX / dist) * JOYSTICK_MAX_RADIUS;
+      this.joystick.currY = this.joystick.originY + (rawY / dist) * JOYSTICK_MAX_RADIUS;
+      this.joystick.dx = rawX / dist;
+      this.joystick.dy = rawY / dist;
+    } else {
+      this.joystick.currX = sx;
+      this.joystick.currY = sy;
+      if (dist < JOYSTICK_DEADZONE) {
+        this.joystick.dx = 0;
+        this.joystick.dy = 0;
+      } else {
+        this.joystick.dx = rawX / JOYSTICK_MAX_RADIUS;
+        this.joystick.dy = rawY / JOYSTICK_MAX_RADIUS;
+        this.notifyFirstMove();
+      }
+    }
+  };
+
+  private handlePointerUp = (e: PointerEvent): void => {
+    if (!this.joystick || e.pointerId !== this.joystick.pointerId) return;
+    this.joystick = null;
+  };
+
   private getManualDir(): { dx: number; dy: number } | null {
+    if (this.joystick && (this.joystick.dx !== 0 || this.joystick.dy !== 0)) {
+      const mag = Math.hypot(this.joystick.dx, this.joystick.dy);
+      const scale = Math.min(1, mag * 1.15);
+      return {
+        dx: (this.joystick.dx / mag) * scale,
+        dy: (this.joystick.dy / mag) * scale,
+      };
+    }
     if (this.dpadDir) {
       if (this.dpadDir === 'up') return { dx: 0, dy: -1 };
       if (this.dpadDir === 'down') return { dx: 0, dy: 1 };
@@ -353,8 +409,18 @@ export class GameEngine {
     return { dx: dx / len, dy: dy / len };
   }
 
-  private canOccupy(px: number, py: number): boolean {
-    const r = 4.5;
+  private getLockedGateAtPixel(px: number, py: number): RouteGateDef | null {
+    const tx = Math.floor(px / TILE_SIZE);
+    const ty = Math.floor(py / TILE_SIZE);
+    for (const gate of ROUTE_GATES) {
+      if (this.completedIds.has(gate.requires)) continue;
+      if (ty === gate.y && tx >= gate.xStart && tx <= gate.xEnd) return gate;
+    }
+    return null;
+  }
+
+  private canOccupy(px: number, py: number): { ok: boolean; blockedGate: RouteGateDef | null } {
+    const r = 4.2;
     const corners = [
       { x: px - r, y: py - r },
       { x: px + r, y: py - r },
@@ -364,43 +430,55 @@ export class GameEngine {
     for (const c of corners) {
       const tx = Math.floor(c.x / TILE_SIZE);
       const ty = Math.floor(c.y / TILE_SIZE);
-      if (tx < 0 || tx >= MAP_COLS || ty < 0 || ty >= MAP_ROWS) return false;
-      if (this.blocked[ty][tx]) return false;
+      if (tx < 0 || tx >= MAP_COLS || ty < 0 || ty >= MAP_ROWS) {
+        return { ok: false, blockedGate: null };
+      }
+      if (this.blocked[ty][tx]) {
+        return { ok: false, blockedGate: this.getLockedGateAtPixel(c.x, c.y) };
+      }
     }
-    return true;
+    return { ok: true, blockedGate: null };
   }
 
   private update(dt: number): void {
     this.elapsed += dt;
+    if (this.gateBumpCooldown > 0) this.gateBumpCooldown -= dt;
 
-    // Gentle drifting campus leaves & sunlight motes
+    // Ambient drifting leaves near player viewport
     this.leafTimer += dt;
-    if (this.leafTimer > 1.35) {
+    if (this.leafTimer > 1.2) {
       this.leafTimer = 0;
-      this.particles.spawnLeaf(Math.random() * WORLD_WIDTH, Math.random() * (WORLD_HEIGHT * 0.55));
-    }
-
-    if (this.tapReticle) {
-      this.tapReticle.life -= dt;
-      if (this.tapReticle.life <= 0) this.tapReticle = null;
+      this.particles.spawnLeaf(
+        this.camX + Math.random() * (this.viewW / this.scale),
+        this.camY + Math.random() * (this.viewH / this.scale) * 0.4,
+      );
     }
 
     let moved = false;
-
     if (!this.inputBlocked) {
       const manual = this.getManualDir();
       if (manual) {
         const vx = manual.dx * MOVE_SPEED * dt;
         const vy = manual.dy * MOVE_SPEED * dt;
 
-        // Axis-separated collision for smooth wall sliding
-        if (this.canOccupy(this.playerX + vx, this.playerY)) {
+        const checkX = this.canOccupy(this.playerX + vx, this.playerY);
+        if (checkX.ok) {
           this.playerX += vx;
           moved = true;
+        } else if (checkX.blockedGate && this.gateBumpCooldown <= 0) {
+          this.gateBumpCooldown = 2.2;
+          sfx.playAlert();
+          this.callbacks.onGateBlocked(checkX.blockedGate.requires);
         }
-        if (this.canOccupy(this.playerX, this.playerY + vy)) {
+
+        const checkY = this.canOccupy(this.playerX, this.playerY + vy);
+        if (checkY.ok) {
           this.playerY += vy;
           moved = true;
+        } else if (checkY.blockedGate && this.gateBumpCooldown <= 0) {
+          this.gateBumpCooldown = 2.2;
+          sfx.playAlert();
+          this.callbacks.onGateBlocked(checkY.blockedGate.requires);
         }
 
         if (Math.abs(manual.dx) > Math.abs(manual.dy)) {
@@ -408,51 +486,19 @@ export class GameEngine {
         } else {
           this.facing = manual.dy > 0 ? 'down' : 'up';
         }
-      } else if (this.path.length > 0) {
-        const nextTile = this.path[0];
-        const tx = nextTile.x * TILE_SIZE + TILE_SIZE / 2;
-        const ty = nextTile.y * TILE_SIZE + TILE_SIZE / 2;
-        const dx = tx - this.playerX;
-        const dy = ty - this.playerY;
-        const dist = Math.hypot(dx, dy);
-
-        if (dist <= MOVE_SPEED * dt + 1) {
-          this.playerX = tx;
-          this.playerY = ty;
-          this.path.shift();
-          moved = true;
-          if (this.path.length === 0 && this.pendingStationId) {
-            const targetId = this.pendingStationId;
-            this.pendingStationId = null;
-            this.facing = STATION_MAP[targetId].faceOnArrive;
-            this.isMoving = false;
-            this.updateNearbyStation();
-            sfx.playInteract();
-            this.callbacks.onOpenStation(targetId);
-          }
-        } else {
-          this.playerX += (dx / dist) * MOVE_SPEED * dt;
-          this.playerY += (dy / dist) * MOVE_SPEED * dt;
-          if (Math.abs(dx) > Math.abs(dy)) {
-            this.facing = dx > 0 ? 'right' : 'left';
-          } else {
-            this.facing = dy > 0 ? 'down' : 'up';
-          }
-          moved = true;
-        }
       }
     }
 
     this.isMoving = moved;
     if (moved) {
-      this.walkAnim += dt * 8.5;
+      this.walkAnim += dt * 9;
       this.dustTimer += dt;
-      if (this.dustTimer > 0.16) {
+      if (this.dustTimer > 0.15) {
         this.dustTimer = 0;
         this.particles.spawnDust(this.playerX, this.playerY + 5);
       }
       this.stepSoundTimer += dt;
-      if (this.stepSoundTimer > 0.28) {
+      if (this.stepSoundTimer > 0.27) {
         this.stepSoundTimer = 0;
         sfx.playStep();
       }
@@ -470,6 +516,7 @@ export class GameEngine {
     const pt = this.getPlayerTile();
     let best: MissionId | null = null;
     for (const s of STATIONS) {
+      if (!this.isStationUnlocked(s.id)) continue;
       const distNpc = Math.abs(pt.x - s.npcTile.x) + Math.abs(pt.y - s.npcTile.y);
       const distInteract = Math.abs(pt.x - s.interactTile.x) + Math.abs(pt.y - s.interactTile.y);
       if (distNpc <= 1 || distInteract === 0) {
@@ -515,7 +562,7 @@ export class GameEngine {
       return;
     }
     const target = this.getTargetCamera();
-    const t = Math.min(1, dt * 8);
+    const t = Math.min(1, dt * 8.5);
     this.camX += (target.x - this.camX) * t;
     this.camY += (target.y - this.camY) * t;
   }
@@ -524,7 +571,6 @@ export class GameEngine {
     const ctx = this.ctx;
     ctx.imageSmoothingEnabled = false;
 
-    // Outer sunlit grass backdrop when viewport is larger than world
     ctx.fillStyle = '#38764C';
     ctx.fillRect(0, 0, this.viewW, this.viewH);
 
@@ -535,7 +581,20 @@ export class GameEngine {
     // 1. Baked ground tilemap
     ctx.drawImage(this.mapAssets.ground, 0, 0);
 
-    // 2. Subtle glowing highlight ring under walkable tap target or nearby interact tile
+    // 2. Animated golden directional chevrons along the ACTIVE leg of the route!
+    const currentLeg = this.getCurrentStopIndex();
+    if (currentLeg < MISSIONS.length) {
+      const pulse = 0.72 + 0.28 * Math.sin(this.elapsed * 5.5);
+      ctx.save();
+      ctx.globalAlpha = pulse;
+      for (const a of ROUTE_ARROWS) {
+        if (a.legIndex !== currentLeg) continue;
+        this.drawChevron(ctx, a.x * 16 + 8, a.y * 16 + 8, a.dir);
+      }
+      ctx.restore();
+    }
+
+    // 3. Subtle glowing interact tile highlight when standing next to current/unlocked NPC
     if (this.nearbyStationId) {
       const s = STATION_MAP[this.nearbyStationId];
       const pulse = 0.35 + Math.sin(this.elapsed * 6) * 0.16;
@@ -548,23 +607,7 @@ export class GameEngine {
       ctx.strokeRect(s.interactTile.x * 16 + 1.5, s.interactTile.y * 16 + 1.5, 13, 13);
     }
 
-    if (this.tapReticle) {
-      const alpha = Math.max(0, this.tapReticle.life / 0.75);
-      const r = 4 + (1 - alpha) * 6;
-      ctx.save();
-      ctx.strokeStyle = '#FFD166';
-      ctx.globalAlpha = alpha;
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(
-        Math.round(this.tapReticle.x - r),
-        Math.round(this.tapReticle.y - r),
-        Math.round(r * 2),
-        Math.round(r * 2),
-      );
-      ctx.restore();
-    }
-
-    // 3. Collect all depth-sorted world drawables
+    // 4. Depth-sorted world drawables
     interface Drawable {
       sortY: number;
       draw: () => void;
@@ -585,7 +628,7 @@ export class GameEngine {
       });
     }
 
-    // Props (fountain, trees, lamps, benches)
+    // Props
     const treeFrame = Math.floor(this.elapsed * 1.4) % 2;
     const fountainFrame = Math.floor(this.elapsed * 5) % 3;
     for (const p of MAP_PROPS) {
@@ -612,6 +655,15 @@ export class GameEngine {
           draw: () => ctx.drawImage(this.mapAssets.bench, px - 2, py + 2),
         });
       }
+    }
+
+    // Route Gates (holographic barriers until unlocked!)
+    for (const gate of ROUTE_GATES) {
+      const unlocked = this.completedIds.has(gate.requires);
+      items.push({
+        sortY: gate.y * TILE_SIZE + 14,
+        draw: () => this.drawGate(ctx, gate, unlocked),
+      });
     }
 
     // NPCs
@@ -651,32 +703,114 @@ export class GameEngine {
     items.sort((a, b) => a.sortY - b.sortY);
     for (const item of items) item.draw();
 
-    // 4. Floating quest markers (! / ✓) and crisp station pills drawn on top for instant clarity
+    // 5. Floating quest markers (! / ✓)
     for (const s of STATIONS) {
       this.drawStationMarker(ctx, s);
     }
 
-    // 5. Particles & compliance shockwaves
+    // 6. Particles
     this.particles.render(ctx);
 
     ctx.restore();
+
+    // 7. Floating Virtual Thumbstick rendered crisp in screen space while dragging!
+    if (this.joystick) {
+      this.drawFloatingJoystick(ctx, this.joystick);
+    }
+  }
+
+  private drawChevron(ctx: CanvasRenderingContext2D, cx: number, cy: number, dir: Facing): void {
+    const bob = Math.sin(this.elapsed * 6) * 1.6;
+    let ox = 0;
+    let oy = 0;
+    if (dir === 'up') oy = -bob;
+    if (dir === 'down') oy = bob;
+    if (dir === 'left') ox = -bob;
+    if (dir === 'right') ox = bob;
+
+    const x = Math.round(cx + ox);
+    const y = Math.round(cy + oy);
+    const drawShape = (dx: number, dy: number, color: string) => {
+      ctx.fillStyle = color;
+      if (dir === 'up') {
+        ctx.fillRect(x + dx - 1, y + dy - 3, 2, 2);
+        ctx.fillRect(x + dx - 3, y + dy - 1, 6, 2);
+        ctx.fillRect(x + dx - 4, y + dy + 1, 2, 2);
+        ctx.fillRect(x + dx + 2, y + dy + 1, 2, 2);
+      } else if (dir === 'right') {
+        ctx.fillRect(x + dx + 1, y + dy - 1, 2, 2);
+        ctx.fillRect(x + dx - 1, y + dy - 3, 2, 6);
+        ctx.fillRect(x + dx - 3, y + dy - 4, 2, 2);
+        ctx.fillRect(x + dx - 3, y + dy + 2, 2, 2);
+      } else if (dir === 'left') {
+        ctx.fillRect(x + dx - 3, y + dy - 1, 2, 2);
+        ctx.fillRect(x + dx - 1, y + dy - 3, 2, 6);
+        ctx.fillRect(x + dx + 1, y + dy - 4, 2, 2);
+        ctx.fillRect(x + dx + 1, y + dy + 2, 2, 2);
+      } else {
+        ctx.fillRect(x + dx - 1, y + dy + 1, 2, 2);
+        ctx.fillRect(x + dx - 3, y + dy - 1, 6, 2);
+      }
+    };
+    drawShape(0, 1, 'rgba(26, 30, 46, 0.72)');
+    drawShape(0, 0, '#FFD166');
+  }
+
+  private drawGate(ctx: CanvasRenderingContext2D, gate: RouteGateDef, unlocked: boolean): void {
+    const leftX = gate.xStart * TILE_SIZE;
+    const rightX = (gate.xEnd + 1) * TILE_SIZE;
+    const y = gate.y * TILE_SIZE;
+
+    // Twin cobalt security pylons flanking the trail
+    for (const px of [leftX - 3, rightX - 5]) {
+      ctx.fillStyle = '#1A1E2E';
+      ctx.fillRect(px, y - 4, 8, 18);
+      ctx.fillStyle = '#1E5AA8';
+      ctx.fillRect(px + 1, y - 3, 6, 16);
+      ctx.fillStyle = unlocked ? '#56D89B' : '#FF6163';
+      ctx.fillRect(px + 2, y - 2, 4, 4);
+    }
+
+    if (!unlocked) {
+      // Pulsing amber/red holographic laser barrier
+      const pulse = 0.6 + 0.35 * Math.sin(this.elapsed * 7);
+      ctx.save();
+      ctx.globalAlpha = pulse;
+      ctx.fillStyle = '#D9383A';
+      ctx.fillRect(leftX + 5, y + 4, rightX - leftX - 10, 4);
+      ctx.fillStyle = '#FFD166';
+      ctx.fillRect(leftX + 5, y + 5, rightX - leftX - 10, 2);
+      ctx.restore();
+
+      // Compact lock tag floating at center
+      const midX = (leftX + rightX) / 2;
+      ctx.fillStyle = '#1A1E2E';
+      ctx.fillRect(Math.round(midX - 16), y - 8, 32, 9);
+      ctx.fillStyle = '#FFD166';
+      ctx.fillRect(Math.round(midX - 15), y - 7, 30, 7);
+      ctx.fillStyle = '#1A1E2E';
+      ctx.font = 'bold 4.8px "Space Grotesk", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(gate.label, midX, y - 3.3);
+    }
   }
 
   private drawStationMarker(ctx: CanvasRenderingContext2D, s: StationDef): void {
     const cleared = this.completedIds.has(s.id);
+    const unlocked = this.isStationUnlocked(s.id);
     const cx = s.npcTile.x * TILE_SIZE + 8;
     const bob = Math.round(Math.sin(this.elapsed * 4.5 + s.tileX) * 2);
 
     if (cleared) {
       const m = this.sprites.questDone;
       ctx.drawImage(m, Math.round(cx - m.width / 2), Math.round(s.npcTile.y * TILE_SIZE - 20 + bob * 0.5));
-    } else {
+    } else if (unlocked) {
       const frame = Math.floor(this.elapsed * 3) % this.sprites.questAlert.length;
       const m = this.sprites.questAlert[frame];
       ctx.drawImage(m, Math.round(cx - m.width / 2), Math.round(s.npcTile.y * TILE_SIZE - 24 + bob));
     }
 
-    // Subtle crisp topic tag under building only when nearby (keeps map uncluttered)
     if (this.nearbyStationId === s.id) {
       const label = MISSION_MAP[s.id].shortName;
       ctx.font = 'bold 5.5px "Space Grotesk", sans-serif';
@@ -692,5 +826,34 @@ export class GameEngine {
       ctx.textAlign = 'center';
       ctx.fillText(label, cx, ly + 4.8);
     }
+  }
+
+  private drawFloatingJoystick(ctx: CanvasRenderingContext2D, joy: FloatingJoystick): void {
+    ctx.save();
+    // Outer ring
+    ctx.fillStyle = 'rgba(250, 246, 236, 0.25)';
+    ctx.strokeStyle = 'rgba(26, 30, 46, 0.72)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(joy.originX, joy.originY, JOYSTICK_MAX_RADIUS, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner guide ticks
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(joy.originX, joy.originY, JOYSTICK_MAX_RADIUS - 10, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Thumb knob
+    ctx.fillStyle = '#FFD166';
+    ctx.strokeStyle = '#1A1E2E';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(joy.currX, joy.currY, 18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
   }
 }

@@ -38,7 +38,6 @@ export function createGoodiePassModal(
   card.setAttribute('aria-modal', 'true');
   card.setAttribute('aria-label', 'CLW Certified Goodie Pass');
 
-  // Top bar: LIVE clock + Close
   const header = document.createElement('div');
   header.className = 'pass-header';
 
@@ -59,7 +58,6 @@ export function createGoodiePassModal(
   closeBtn.addEventListener('click', () => callbacks.onClose());
   header.append(livePill, closeBtn);
 
-  // Hero ticket banner with animated pixel trophy
   const hero = document.createElement('div');
   hero.className = 'pass-hero';
   const trophyCanvas = document.createElement('canvas');
@@ -92,7 +90,6 @@ export function createGoodiePassModal(
   stampEl.hidden = state.redeemedAt === null;
   hero.append(stampEl);
 
-  // Stats strip: Score / Rank / Time + 1st-try
   const totalScore = getTotalScore(state);
   const totalTimeMs = getTotalAnswerTimeMs(state);
   const firstTries = countFirstTryClears(state);
@@ -114,17 +111,6 @@ export function createGoodiePassModal(
     </div>
   `;
 
-  // Optional duplicate-phone notice
-  if (state.duplicatePhoneNotice) {
-    const dupNote = document.createElement('div');
-    dupNote.className = 'pass-dup-note';
-    dupNote.textContent = '1st official score already locked for this phone — this run was Practice Mode.';
-    card.append(header, hero, dupNote, stats);
-  } else {
-    card.append(header, hero, stats);
-  }
-
-  // All 6 earned badges
   const badgesGrid = document.createElement('div');
   badgesGrid.className = 'pass-badges-grid';
   for (const m of MISSIONS) {
@@ -139,7 +125,6 @@ export function createGoodiePassModal(
     badgesGrid.append(tile);
   }
 
-  // 2-step Booth Staff Redemption Box
   const redeemBox = document.createElement('div');
   redeemBox.className = 'pass-redeem-box';
   const redeemBtn = document.createElement('button');
@@ -184,7 +169,6 @@ export function createGoodiePassModal(
   });
   redeemBox.append(redeemBtn, redeemNote);
 
-  // Actions row: Leaderboard + Explore + Reset
   const actionsRow = document.createElement('div');
   actionsRow.className = 'pass-actions-row';
 
@@ -213,7 +197,6 @@ export function createGoodiePassModal(
 
   actionsRow.append(lbBtn, resetBtn);
 
-  // Pitch footer
   const pitch = document.createElement('div');
   pitch.className = 'pass-footer-pitch';
   pitch.innerHTML = `
@@ -221,10 +204,9 @@ export function createGoodiePassModal(
     Computing + Singapore Tech Law + LegalTech &amp; AI. Ask our booth seniors how to apply!
   `;
 
-  card.append(badgesGrid, redeemBox, actionsRow, pitch);
+  card.append(header, hero, stats, badgesGrid, redeemBox, actionsRow, pitch);
   backdrop.append(card);
 
-  // Live clock + trophy sparkle timer
   const clockInterval = window.setInterval(() => {
     clockText.textContent = `LIVE ${formatClock(new Date())}`;
   }, 500);

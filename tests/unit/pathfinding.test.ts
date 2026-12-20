@@ -1,45 +1,53 @@
 import { describe, expect, it } from 'vitest';
-import { SPAWN_TILE, STATIONS, TILE_SIZE, buildCollisionGrid } from '../../src/game/map';
-import { findNearestWalkable, findPath, resolveStationAtPixel } from '../../src/game/pathfinding';
+import { MISSIONS, type MissionId } from '../../src/data/missions';
+import { SPAWN_TILE, STATION_MAP, STATIONS, TILE_SIZE, buildCollisionGrid } from '../../src/game/map';
+import { findPath, resolveStationAtPixel } from '../../src/game/pathfinding';
 
-describe('map & pathfinding', () => {
-  const blocked = buildCollisionGrid();
-
-  it('spawns player on a walkable tile', () => {
+describe('winding sequential route map & gates', () => {
+  it('spawns player on a walkable tile and reaches Stop 1 (BobaDrop)', () => {
+    const blocked = buildCollisionGrid([]);
     expect(blocked[SPAWN_TILE.y][SPAWN_TILE.x]).toBe(false);
+
+    const stop1 = STATION_MAP.boba.interactTile;
+    const path = findPath(SPAWN_TILE, stop1, blocked);
+    expect(path.length).toBeGreaterThan(0);
+    expect(path[path.length - 1]).toEqual(stop1);
   });
 
-  it('finds unobstructed A* paths from spawn to all 6 station interact tiles', () => {
-    for (const s of STATIONS) {
-      expect(blocked[s.interactTile.y][s.interactTile.x]).toBe(false);
-      if (s.interactTile.x === SPAWN_TILE.x && s.interactTile.y === SPAWN_TILE.y) {
-        continue;
-      }
-      const path = findPath(SPAWN_TILE, s.interactTile, blocked);
-      expect(path.length, `path to ${s.id} should exist`).toBeGreaterThan(0);
-      const last = path[path.length - 1];
-      expect(last).toEqual(s.interactTile);
+  it('locks Stop 2..6 behind sequential gates and unlocks each stop in order', () => {
+    const completed: MissionId[] = [];
+    for (let i = 0; i < MISSIONS.length; i++) {
+      const currId = MISSIONS[i].id;
+      const blockedNow = buildCollisionGrid(completed);
+      const from = i === 0 ? SPAWN_TILE : STATION_MAP[MISSIONS[i - 1].id].interactTile;
+      const to = STATION_MAP[currId].interactTile;
 
-      for (const step of path) {
-        expect(blocked[step.y][step.x]).toBe(false);
+      // Current stop MUST be reachable
+      const pathCurr = findPath(from, to, blockedNow);
+      expect(pathCurr.length, `Stop ${i + 1} (${currId}) should be reachable`).toBeGreaterThan(0);
+
+      // Next stop MUST be blocked while current stop is NOT cleared!
+      if (i + 1 < MISSIONS.length) {
+        const nextId = MISSIONS[i + 1].id;
+        const nextTo = STATION_MAP[nextId].interactTile;
+        const blockedPath = findPath(from, nextTo, blockedNow);
+        expect(blockedPath.length, `Stop ${i + 2} (${nextId}) must be locked before clearing ${currId}`).toBe(0);
       }
+
+      completed.push(currId);
     }
+
+    // With all 6 cleared, full trail Spawn -> CLW HQ Summit is completely unobstructed!
+    const allOpen = buildCollisionGrid(completed);
+    const summitPath = findPath(SPAWN_TILE, STATION_MAP.hq.interactTile, allOpen);
+    expect(summitPath.length).toBeGreaterThan(20);
   });
 
-  it('resolves taps directly on each building sprite to the matching station', () => {
+  it('resolves pixel taps directly on each station building', () => {
     for (const s of STATIONS) {
       const midX = (s.tileX + s.colW / 2) * TILE_SIZE;
       const midY = (s.tileY + s.colH / 2) * TILE_SIZE;
-      const resolved = resolveStationAtPixel(midX, midY);
-      expect(resolved?.id).toBe(s.id);
+      expect(resolveStationAtPixel(midX, midY)?.id).toBe(s.id);
     }
-  });
-
-  it('finds nearest walkable tile when tapping inside a blocked footprint', () => {
-    const insideHq = { x: 11, y: 2 };
-    expect(blocked[insideHq.y][insideHq.x]).toBe(true);
-    const nearest = findNearestWalkable(insideHq, blocked, 3);
-    expect(nearest).not.toBeNull();
-    expect(blocked[nearest!.y][nearest!.x]).toBe(false);
   });
 });

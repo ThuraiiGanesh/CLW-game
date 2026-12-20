@@ -19,32 +19,6 @@ export function isInBounds(x: number, y: number): boolean {
   return x >= 0 && x < MAP_COLS && y >= 0 && y < MAP_ROWS;
 }
 
-export function findNearestWalkable(
-  target: TileCoord,
-  blocked: boolean[][],
-  maxRadius = 3,
-): TileCoord | null {
-  if (isInBounds(target.x, target.y) && !blocked[target.y][target.x]) {
-    return { x: target.x, y: target.y };
-  }
-  for (let r = 1; r <= maxRadius; r++) {
-    for (let dy = -r; dy <= r; dy++) {
-      for (let dx = -r; dx <= r; dx++) {
-        if (Math.abs(dx) !== r && Math.abs(dy) !== r) continue;
-        const nx = target.x + dx;
-        const ny = target.y + dy;
-        if (isInBounds(nx, ny) && !blocked[ny][nx]) {
-          return { x: nx, y: ny };
-        }
-      }
-    }
-  }
-  return null;
-}
-
-/**
- * 4-directional A* pathfinder returning tiles AFTER start up to and including goal.
- */
 export function findPath(
   start: TileCoord,
   goal: TileCoord,
@@ -105,13 +79,10 @@ export function findPath(
   return [];
 }
 
-/**
- * Checks if a world pixel tap hits a station building, NPC, or quest marker.
- */
 export function resolveStationAtPixel(worldX: number, worldY: number): StationDef | null {
   for (const s of STATIONS) {
     const minX = s.drawX - 4;
-    const minY = s.drawY - 20; // include floating ! marker above building
+    const minY = s.drawY - 20;
     const maxX = s.tileX * 16 + s.colW * 16 + 4;
     const maxY = (s.npcTile.y + 1) * 16 + 4;
     if (worldX >= minX && worldX <= maxX && worldY >= minY && worldY <= maxY) {

@@ -5,8 +5,6 @@ export const STORAGE_KEY = 'clw_quest_v1';
 export interface VisitorProfile {
   name: string;
   school: string;
-  phone: string;
-  pdpaConsent: boolean;
   signedInAt: number;
 }
 
@@ -29,7 +27,6 @@ export interface ProgressState {
   leaderboardSubmitted: boolean;
   submittedRank: number | null;
   submittedMode: 'live' | 'local' | null;
-  duplicatePhoneNotice: boolean;
   muted: boolean;
   showDpad: boolean;
 }
@@ -73,7 +70,6 @@ export function createInitialProgress(): ProgressState {
     leaderboardSubmitted: false,
     submittedRank: null,
     submittedMode: null,
-    duplicatePhoneNotice: false,
     muted: false,
     showDpad: false,
   };
@@ -112,8 +108,6 @@ export function loadProgress(customStorage?: StorageLike): ProgressState {
         ? {
             name: parsed.profile.name.trim(),
             school: typeof parsed.profile.school === 'string' ? parsed.profile.school.trim() : '',
-            phone: typeof parsed.profile.phone === 'string' ? parsed.profile.phone.trim() : '',
-            pdpaConsent: Boolean(parsed.profile.pdpaConsent),
             signedInAt: typeof parsed.profile.signedInAt === 'number' ? parsed.profile.signedInAt : Date.now(),
           }
         : null;
@@ -140,7 +134,6 @@ export function loadProgress(customStorage?: StorageLike): ProgressState {
         parsed.submittedMode === 'live' || parsed.submittedMode === 'local'
           ? parsed.submittedMode
           : null,
-      duplicatePhoneNotice: Boolean(parsed.duplicatePhoneNotice),
       muted: Boolean(parsed.muted),
       showDpad: Boolean(parsed.showDpad),
     };
@@ -193,7 +186,6 @@ export function recordMissionScore(
   answerTimeMs: number,
   timedOut: boolean,
 ): ProgressState {
-  // Never overwrite an already-recorded official mission score on replay
   if (state.missionScores[id]) return state;
   return {
     ...state,
@@ -236,6 +228,17 @@ export function completeMission(
   }
 
   return { state: next, newlyCompleted: !already, allDone };
+}
+
+/**
+ * Returns the 0-based index of the next sequential stop on the route (0..5), or 6 if all cleared.
+ */
+export function getCurrentStopIndex(state: ProgressState): number {
+  const doneSet = new Set(state.completedIds);
+  for (let i = 0; i < MISSIONS.length; i++) {
+    if (!doneSet.has(MISSIONS[i].id)) return i;
+  }
+  return MISSIONS.length;
 }
 
 export function getTotalScore(state: ProgressState): number {
@@ -286,7 +289,7 @@ export function getArchetype(state: ProgressState): ArchetypeResult {
   if (firstTries === MISSIONS.length) {
     return {
       title: 'LegalTech Guardian',
-      tagline: 'Flawless run! Zero fines across NP LegalTech Street.',
+      tagline: 'Flawless run! Zero fines across NP LegalTech Trail.',
     };
   }
   if (elapsed > 0 && elapsed <= 135 && firstTries >= 4) {
@@ -297,6 +300,6 @@ export function getArchetype(state: ProgressState): ArchetypeResult {
   }
   return {
     title: 'Compliance Architect',
-    tagline: 'Tested, learned, and automated every safeguard on the street.',
+    tagline: 'Tested, learned, and automated every safeguard along the route.',
   };
 }

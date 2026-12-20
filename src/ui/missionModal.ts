@@ -5,6 +5,7 @@ import {
   MISSION_TIME_LIMIT_MS,
   calculateMissionScore,
   formatTimeSeconds,
+  shuffleArray,
   type MissionScoreResult,
 } from '../state/scoring';
 
@@ -477,7 +478,8 @@ export function createMissionModal(
         deployBtn.disabled = !(selectedIf && selectedThen);
       };
 
-      rb.ifOptions.forEach((opt) => {
+      // Scramble both IF and THEN chips every time the mission opens or replays
+      shuffleArray(rb.ifOptions).forEach((opt) => {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'rule-chip';
@@ -493,7 +495,7 @@ export function createMissionModal(
         ifOpts.append(b);
       });
 
-      rb.thenOptions.forEach((opt) => {
+      shuffleArray(rb.thenOptions).forEach((opt) => {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'rule-chip';
@@ -537,14 +539,17 @@ export function createMissionModal(
       heading.textContent = 'MAKE YOUR LEGALTECH CALL:';
       choicesWrap.append(heading);
 
-      for (const ch of mission.choices ?? []) {
+      // Scramble answer choices on every attempt so players can't memorize positions or copy friends!
+      const shuffledChoices = shuffleArray(mission.choices ?? []);
+      const displayKeys = ['A', 'B', 'C', 'D'];
+      shuffledChoices.forEach((ch, idx) => {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'choice-btn';
         btn.dataset.testid = `choice-${ch.id}`;
         const key = document.createElement('span');
         key.className = 'choice-key';
-        key.textContent = ch.keyLabel;
+        key.textContent = displayKeys[idx] ?? ch.keyLabel;
         const txt = document.createElement('span');
         txt.textContent = ch.label;
         btn.append(key, txt);
@@ -559,7 +564,7 @@ export function createMissionModal(
           }
         });
         choicesWrap.append(btn);
-      }
+      });
     }
 
     body.append(speech, stage, scanBtn, timerBox, insightBox, feedbackBox, choicesWrap);

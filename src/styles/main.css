@@ -642,9 +642,12 @@ button:focus-visible,
 
 .title-info-toggle {
   margin: 0 auto;
-  min-height: 36px;
-  padding: 0.25rem 0.6rem;
-  font-size: 0.78rem;
+  min-height: 38px;
+  padding: 0.25rem 0.65rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
   font-weight: 700;
   color: var(--clw-cobalt);
   text-decoration: underline;
@@ -728,6 +731,32 @@ button:focus-visible,
 .guide-item.is-done {
   background: var(--compliant-bg);
   border-color: var(--compliant-deep);
+}
+
+.guide-item.is-current {
+  background: var(--scanner-bg);
+  border-color: var(--scanner-amber);
+  box-shadow: 0 2px 0 var(--np-ink);
+}
+
+.route-status-chip {
+  font-family: var(--font-pixel);
+  font-size: 0.44rem;
+  padding: 0.28rem 0.45rem;
+  background: #d5dbe6;
+  color: var(--np-ink-soft);
+  border: 2px solid var(--np-ink);
+  flex-shrink: 0;
+}
+
+.route-status-chip.is-current {
+  background: var(--scanner-gold);
+  color: var(--np-ink);
+}
+
+.route-status-chip.is-done {
+  background: var(--compliant-jade);
+  color: #ffffff;
 }
 
 .guide-item-info {

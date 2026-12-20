@@ -10,6 +10,7 @@ import {
   completeMission,
   countFirstTryClears,
   ensureStarted,
+  getCurrentStopIndex,
   getTotalAnswerTimeMs,
   getTotalScore,
   loadProgress,
@@ -59,6 +60,7 @@ function bootstrap(): void {
     hud.update({
       completedIds: state.completedIds,
       totalScore: getTotalScore(state),
+      currentStopIndex: getCurrentStopIndex(state),
       nearbyStationId,
       muted: state.muted,
       showDpad: state.showDpad,
@@ -75,22 +77,17 @@ function bootstrap(): void {
       const res = await submitScore({
         name: state.profile.name,
         school: state.profile.school,
-        phone: state.profile.phone,
-        pdpaConsent: state.profile.pdpaConsent,
         score: getTotalScore(state),
         totalTimeMs: getTotalAnswerTimeMs(state),
         firstTryClears: countFirstTryClears(state),
-        passCode: state.passCode ?? 'CLW-N16',
       });
       state = {
         ...state,
         leaderboardSubmitted: true,
         submittedRank: res.rank,
         submittedMode: res.mode,
-        duplicatePhoneNotice: res.duplicatePhone,
       };
       saveProgress(state);
-      // If Goodie Pass is currently open, refresh it gently by reopening with rank
       if (activeModal?.el.dataset.testid === 'goodie-pass-modal') {
         openGoodiePass();
       }
@@ -143,7 +140,7 @@ function bootstrap(): void {
         state = markNoticeboardSeen(state);
         saveProgress(state);
         closeActiveModal();
-        hud.showToast('Explore NP LegalTech Street · 6 missions!', 2500);
+        hud.showToast('Slide & hold anywhere to walk → Stop 1!', 2600);
       },
     });
     uiLayer.append(activeModal.el);
@@ -215,10 +212,13 @@ function bootstrap(): void {
         } else if (res.newlyCompleted) {
           sfx.playSuccess();
           engine.celebrateStation(mid, false);
+          const nextIdx = getCurrentStopIndex(state);
+          const nextHint = nextIdx < MISSIONS.length ? ` Gate open → ${MISSIONS[nextIdx].shortName}!` : '';
           hud.showToast(
             scoreMeta.points > 0
-              ? `+${scoreMeta.points} PTS · ${MISSION_MAP[mid].badgeName}!`
-              : `Cleared · ${MISSION_MAP[mid].badgeName}!`,
+              ? `+${scoreMeta.points} PTS!${nextHint}`
+              : `Cleared!${nextHint}`,
+            3000,
           );
         } else {
           sfx.playSuccess();
@@ -257,9 +257,6 @@ function bootstrap(): void {
       syncHud();
     },
     onOpenPass: openGoodiePass,
-    onWalkToStation: (id) => {
-      engine.walkToStation(id);
-    },
     onTalkNearby: () => {
       engine.interactNearby();
     },
@@ -274,6 +271,10 @@ function bootstrap(): void {
     onNearbyStationChange: (id) => {
       nearbyStationId = id;
       syncHud();
+    },
+    onGateBlocked: (reqId) => {
+      const m = MISSION_MAP[reqId];
+      hud.showToast(`Clear Stop ${m.order}: ${m.stationName} first!`, 2200);
     },
     onFirstMove: () => {
       const next = ensureStarted(state);

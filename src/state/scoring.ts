@@ -34,22 +34,15 @@ export function calculateMissionScore(
 }
 
 /**
- * Normalizes a phone number string to digits only.
- * Strips spaces, dashes, parentheses, and a leading "+65" / "65" for 8-digit SG mobiles.
+ * Non-mutating Fisher-Yates shuffle for scrambling answer & rule options every attempt.
  */
-export function normalizePhone(raw: string): string {
-  const trimmed = raw.trim();
-  if (!trimmed) return '';
-  let digits = trimmed.replace(/[^\d]/g, '');
-  if (digits.length === 10 && digits.startsWith('65')) {
-    digits = digits.slice(2);
+export function shuffleArray<T>(items: readonly T[], rng: () => number = Math.random): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
   }
-  return digits;
-}
-
-export function isValidPhone(normalized: string): boolean {
-  if (!normalized) return true;
-  return /^\d{8,15}$/.test(normalized);
+  return copy;
 }
 
 export function formatTimeSeconds(ms: number): string {

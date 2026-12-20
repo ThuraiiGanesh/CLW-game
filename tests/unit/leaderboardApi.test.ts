@@ -3,7 +3,6 @@ import {
   computeCompositeRankScore,
   handleGetLeaderboard,
   handlePostScore,
-  handleStaffWinners,
   validateScorePayload,
   type RedisLike,
 } from '../../api/_redis';
@@ -38,9 +37,6 @@ function createMockRedis(): RedisLike {
       }
       map.set(item.member, item.score);
     },
-    async hget<T = unknown>(key: string, field: string) {
-      return ((hashes.get(key)?.get(field) as T | undefined) ?? null);
-    },
     async hmget<T extends Record<string, unknown>>(key: string, ...fields: string[]) {
       const map = hashes.get(key);
       if (!map) return null;
@@ -60,16 +56,10 @@ function createMockRedis(): RedisLike {
         map.set(k, v);
       }
     },
-    async del(...keys) {
-      for (const k of keys) {
-        zsets.delete(k);
-        hashes.delete(k);
-      }
-    },
   };
 }
 
-describe('leaderboard API & PDPA privacy', () => {
+describe('public leaderboard API', () => {
   it('breaks ties by fastest answer time in composite ranking score', () => {
     const fast = computeCompositeRankScore(1000, 18_000);
     const slow = computeCompositeRankScore(1000, 42_000);
@@ -78,117 +68,33 @@ describe('leaderboard API & PDPA privacy', () => {
     expect(higher).toBeGreaterThan(fast);
   });
 
-  it('rejects missing consent with phone and rejects tampered score ceilings', () => {
-    expect(
-      validateScorePayload({
-        name: 'Kai',
-        phone: '91234567',
-        pdpaConsent: false,
-        score: 800,
-        totalTimeMs: 20_000,
-        firstTryClears: 5,
-      }).ok,
-    ).toBe(false);
-
-    expect(
-      validateScorePayload({
-        name: 'Hacker',
-        phone: '',
-        pdpaConsent: false,
-        score: 1200,
-        totalTimeMs: 5_000,
-        firstTryClears: 2,
-      }).ok,
-    ).toBe(false);
+  it('rejects empty name and tampered score ceilings', () => {
+    expect(validateScorePayload({ name: '   ', score: 500, totalTimeMs: 10000, firstTryClears: 4 }).ok).toBe(false);
+    expect(validateScorePayload({ name: 'Cheat', score: 1200, totalTimeMs: 5000, firstTryClears: 2 }).ok).toBe(false);
   });
 
-  it('keeps phone private on public leaderboard, enforces 1 entry per phone, and gates staff view by PIN', async () => {
+  it('stores and ranks entries cleanly with no private contact fields', async () => {
     const redis = createMockRedis();
 
-    // Player A (fast, 1000 pts)
-    const resA = await handlePostScore(
+    const r1 = await handlePostScore(
       redis,
-      {
-        name: 'Jamie Lim',
-        school: 'NP Sec',
-        phone: '+65 9123 4567',
-        pdpaConsent: true,
-        score: 1000,
-        totalTimeMs: 20_000,
-        firstTryClears: 6,
-        passCode: 'CLW-N16-AAA1',
-      },
+      { name: 'Jamie Lim', school: 'NP Sec', score: 1000, totalTimeMs: 20_000, firstTryClears: 6 },
       1000,
     );
-    expect(resA.status).toBe(200);
-    expect(resA.payload.saved).toBe(true);
-    expect(resA.payload.rank).toBe(1);
+    expect(r1.status).toBe(200);
+    expect(r1.payload.rank).toBe(1);
 
-    // Duplicate phone blocked from re-entering Top 3
-    const dup = await handlePostScore(
-      redis,
-      {
-        name: 'Jamie Retry',
-        school: 'NP Sec',
-        phone: '91234567',
-        pdpaConsent: true,
-        score: 1200,
-        totalTimeMs: 1_000,
-        firstTryClears: 6,
-        passCode: 'CLW-N16-BBB2',
-      },
-      2000,
-    );
-    expect(dup.payload.saved).toBe(false);
-    expect(dup.payload.duplicatePhone).toBe(true);
-
-    // Player B (same score 1000 pts, SLOWER -> rank #2)
     await handlePostScore(
       redis,
-      {
-        name: 'Ryan Koh',
-        school: 'Clementi Town',
-        phone: '81112222',
-        pdpaConsent: true,
-        score: 1000,
-        totalTimeMs: 45_000,
-        firstTryClears: 5,
-        passCode: 'CLW-N16-CCC3',
-      },
-      3000,
+      { name: 'Ryan Koh', school: 'Clementi Town', score: 1000, totalTimeMs: 45_000, firstTryClears: 5 },
+      2000,
     );
 
-    // Public GET must NOT contain any phone number or pass code!
     const pub = await handleGetLeaderboard(redis, 50);
     expect(pub.mode).toBe('live');
     expect(pub.entries.length).toBe(2);
     expect(pub.entries[0].name).toBe('Jamie Lim');
     expect(pub.entries[1].name).toBe('Ryan Koh');
-    const serialized = JSON.stringify(pub);
-    expect(serialized).not.toContain('91234567');
-    expect(serialized).not.toContain('81112222');
-    expect(serialized).not.toContain('CLW-N16-AAA1');
-
-    // Staff endpoint rejects wrong PIN
-    const bad = await handleStaffWinners(redis, { pin: '0000' });
-    expect(bad.status).toBe(401);
-
-    // Staff endpoint returns phone + passCode for valid PIN
-    const ok = await handleStaffWinners(redis, { pin: 'CLW2026' });
-    expect(ok.status).toBe(200);
-    const winners = ok.payload.winners as Array<{ name: string; phone: string; passCode: string }>;
-    expect(winners[0].name).toBe('Jamie Lim');
-    expect(winners[0].phone).toBe('91234567');
-    expect(winners[0].passCode).toBe('CLW-N16-AAA1');
-
-    // Clear board action works with confirm phrase
-    const cleared = await handleStaffWinners(redis, {
-      pin: 'CLW2026',
-      action: 'clear',
-      confirm: 'RESET_OPEN_HOUSE',
-    });
-    expect(cleared.payload.cleared).toBe(true);
-    const afterClear = await handleGetLeaderboard(redis);
-    expect(afterClear.entries.length).toBe(0);
+    expect(JSON.stringify(pub)).not.toContain('phone');
   });
 });
