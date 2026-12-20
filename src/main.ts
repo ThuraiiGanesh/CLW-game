@@ -2,6 +2,7 @@ import './styles/tokens.css';
 import './styles/main.css';
 import './styles/modals.css';
 
+import { inject } from '@vercel/analytics';
 import { submitScore } from './api/leaderboardClient';
 import { sfx } from './audio/sfx';
 import { MISSION_MAP, MISSIONS, type MissionId } from './data/missions';
@@ -30,6 +31,9 @@ import { createNoticeboardModal } from './ui/noticeboardModal';
 import { createTitleScreen } from './ui/titleScreen';
 
 function bootstrap(): void {
+  // Initialize Vercel Web Analytics
+  inject();
+
   const canvas = document.getElementById('game-canvas') as HTMLCanvasElement | null;
   const uiLayer = document.getElementById('ui-layer') as HTMLElement | null;
   if (!canvas || !uiLayer) throw new Error('Missing root app elements');
