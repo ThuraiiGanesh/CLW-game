@@ -1,4 +1,4 @@
-import { getRedis, handleGetLeaderboard } from './_redis';
+import { getRedis, handleGetLeaderboard } from './_redis.js';
 
 export async function GET(): Promise<Response> {
   try {

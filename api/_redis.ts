@@ -22,23 +22,57 @@ export interface RedisLike {
   hset(key: string, values: Record<string, unknown>): Promise<unknown>;
 }
 
-let cachedRedis: Redis | null | undefined;
+let cachedRedis: Redis | null = null;
+let cachedKey = '';
+
+export function resolveRedisEnv(
+  env: Record<string, string | undefined> = process.env,
+): { url: string; token: string } | null {
+  const directPairs: Array<[string, string]> = [
+    ['UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN'],
+    ['KV_REST_API_URL', 'KV_REST_API_TOKEN'],
+  ];
+
+  for (const [urlKey, tokenKey] of directPairs) {
+    const url = env[urlKey]?.trim();
+    const token = env[tokenKey]?.trim();
+    if (url && token) return { url, token };
+  }
+
+  // Fallback for Marketplace connection prefixes (e.g., STORAGE_KV_REST_API_URL)
+  for (const key of Object.keys(env)) {
+    if (key.endsWith('_KV_REST_API_URL')) {
+      const prefix = key.slice(0, -'_KV_REST_API_URL'.length);
+      const url = env[key]?.trim();
+      const token = env[`${prefix}_KV_REST_API_TOKEN`]?.trim();
+      if (url && token) return { url, token };
+    }
+    if (key.endsWith('_UPSTASH_REDIS_REST_URL')) {
+      const prefix = key.slice(0, -'_UPSTASH_REDIS_REST_URL'.length);
+      const url = env[key]?.trim();
+      const token = env[`${prefix}_UPSTASH_REDIS_REST_TOKEN`]?.trim();
+      if (url && token) return { url, token };
+    }
+  }
+
+  return null;
+}
 
 export function getRedis(): Redis | null {
-  if (cachedRedis !== undefined) return cachedRedis;
-  const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
-  if (!url || !token) {
-    cachedRedis = null;
-    return null;
-  }
+  const creds = resolveRedisEnv(process.env);
+  if (!creds) return null;
+
+  const key = `${creds.url}|${creds.token}`;
+  if (cachedRedis && cachedKey === key) return cachedRedis;
+
   try {
-    cachedRedis = new Redis({ url, token });
+    cachedRedis = new Redis({ url: creds.url, token: creds.token });
+    cachedKey = key;
+    return cachedRedis;
   } catch (err) {
     console.error('Failed to initialize Upstash Redis client:', err);
-    cachedRedis = null;
+    return null;
   }
-  return cachedRedis;
 }
 
 export function sanitizeText(raw: unknown, maxLen: number): string {

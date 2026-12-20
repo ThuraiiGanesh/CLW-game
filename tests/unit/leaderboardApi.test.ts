@@ -3,6 +3,7 @@ import {
   computeCompositeRankScore,
   handleGetLeaderboard,
   handlePostScore,
+  resolveRedisEnv,
   validateScorePayload,
   type RedisLike,
 } from '../../api/_redis';
@@ -96,5 +97,37 @@ describe('public leaderboard API', () => {
     expect(pub.entries[0].name).toBe('Jamie Lim');
     expect(pub.entries[1].name).toBe('Ryan Koh');
     expect(JSON.stringify(pub)).not.toContain('phone');
+  });
+
+  it('auto-discovers Upstash, KV, and prefixed Marketplace Redis env vars', () => {
+    expect(
+      resolveRedisEnv({
+        UPSTASH_REDIS_REST_URL: 'https://upstash.example',
+        UPSTASH_REDIS_REST_TOKEN: 'tok1',
+      }),
+    ).toEqual({ url: 'https://upstash.example', token: 'tok1' });
+
+    expect(
+      resolveRedisEnv({
+        KV_REST_API_URL: 'https://kv.example',
+        KV_REST_API_TOKEN: 'tok2',
+      }),
+    ).toEqual({ url: 'https://kv.example', token: 'tok2' });
+
+    expect(
+      resolveRedisEnv({
+        STORAGE_KV_REST_API_URL: 'https://prefixed.example',
+        STORAGE_KV_REST_API_TOKEN: 'tok3',
+      }),
+    ).toEqual({ url: 'https://prefixed.example', token: 'tok3' });
+
+    expect(
+      resolveRedisEnv({
+        MYAPP_UPSTASH_REDIS_REST_URL: 'https://uprefix.example',
+        MYAPP_UPSTASH_REDIS_REST_TOKEN: 'tok4',
+      }),
+    ).toEqual({ url: 'https://uprefix.example', token: 'tok4' });
+
+    expect(resolveRedisEnv({})).toBeNull();
   });
 });

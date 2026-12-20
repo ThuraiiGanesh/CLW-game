@@ -1,4 +1,4 @@
-import { getRedis, handlePostScore } from './_redis';
+import { getRedis, handlePostScore } from './_redis.js';
 
 export async function POST(request: Request): Promise<Response> {
   try {
