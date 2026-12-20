@@ -543,28 +543,6 @@ button:focus-visible,
   box-shadow: 0 0 0 3px rgba(30, 90, 168, 0.22);
 }
 
-.checkin-consent {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.5rem;
-  padding: 0.45rem 0.55rem;
-  background: var(--np-parchment);
-  border: 2px solid var(--np-ink);
-  font-size: 0.72rem;
-  line-height: 1.32;
-  font-weight: 600;
-  color: var(--np-ink-soft);
-  cursor: pointer;
-}
-
-.checkin-checkbox {
-  width: 18px;
-  height: 18px;
-  margin-top: 1px;
-  flex-shrink: 0;
-  accent-color: var(--clw-cobalt);
-}
-
 .checkin-error {
   padding: 0.48rem 0.65rem;
   background: var(--violation-bg);

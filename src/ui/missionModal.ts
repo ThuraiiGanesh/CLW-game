@@ -117,6 +117,7 @@ export function createMissionModal(
   alreadyCleared: boolean,
   priorScore: { points: number; answerTimeMs: number } | undefined,
   currentStreak: number,
+  priorAttempts: number,
   callbacks: MissionModalCallbacks,
 ): { el: HTMLElement; destroy: () => void } {
   const backdrop = document.createElement('div');
@@ -245,13 +246,19 @@ export function createMissionModal(
 
     const badgeCard = document.createElement('div');
     badgeCard.className = 'badge-unlock-card';
-    badgeCard.innerHTML = `
-      <div class="badge-unlock-icon" aria-hidden="true">${mission.badgeIcon}</div>
-      <div>
-        <div class="badge-unlock-name">${mission.badgeName}</div>
-        <div class="badge-unlock-rule">${mission.takeaway}</div>
-      </div>
-    `;
+    const badgeIconEl = document.createElement('div');
+    badgeIconEl.className = 'badge-unlock-icon';
+    badgeIconEl.setAttribute('aria-hidden', 'true');
+    badgeIconEl.textContent = mission.badgeIcon;
+    const badgeTextWrap = document.createElement('div');
+    const badgeNameEl = document.createElement('div');
+    badgeNameEl.className = 'badge-unlock-name';
+    badgeNameEl.textContent = mission.badgeName;
+    const badgeRuleEl = document.createElement('div');
+    badgeRuleEl.className = 'badge-unlock-rule';
+    badgeRuleEl.textContent = mission.takeaway;
+    badgeTextWrap.append(badgeNameEl, badgeRuleEl);
+    badgeCard.append(badgeIconEl, badgeTextWrap);
 
     const actionRow = document.createElement('div');
     actionRow.className = 'pass-actions-row';
@@ -325,12 +332,15 @@ export function createMissionModal(
     timerText.textContent = '⏱ 25.0s';
     const timerPts = document.createElement('span');
     timerPts.className = 'mission-timer-pts';
+    const retryLockedZero = !isPractice && priorAttempts > 0;
     const nextBonus = calculateStreakBonus(currentStreak + 1);
     timerPts.textContent = isPractice
       ? 'PRACTICE'
-      : nextBonus > 0
-        ? `+200 · 🔥${currentStreak + 1}× (+${nextBonus})`
-        : '+200 PTS';
+      : retryLockedZero
+        ? 'RETRY · 0 PTS'
+        : nextBonus > 0
+          ? `+200 · 🔥${currentStreak + 1}× (+${nextBonus})`
+          : '+200 PTS';
     timerRow.append(timerText, timerPts);
 
     const timerTrack = document.createElement('div');
@@ -344,7 +354,7 @@ export function createMissionModal(
     let scanned = false;
     let selectedIf = '';
     let selectedThen = '';
-    let hadMistake = false;
+    let hadMistake = retryLockedZero;
     let timedOut = false;
     let timerStartPerf = 0;
     let remainingMs = MISSION_TIME_LIMIT_MS;
@@ -370,6 +380,13 @@ export function createMissionModal(
 
     const startTimer = () => {
       timerBox.hidden = false;
+      if (retryLockedZero) {
+        timerBox.classList.add('is-danger');
+        timerText.textContent = '✕ 0 PTS';
+        timerPts.textContent = 'RETRY FOR BADGE';
+        timerFill.style.width = '0%';
+        return;
+      }
       timerStartPerf = performance.now();
       remainingMs = MISSION_TIME_LIMIT_MS;
 
@@ -441,7 +458,7 @@ export function createMissionModal(
         stage.classList.remove('is-scanning');
         stage.classList.add('is-scanned');
         labelStatus.textContent = 'FLAGGED!';
-        labelStatus.style.color = '#9E2123';
+        labelStatus.style.color = 'var(--violation-deep)';
         scanBtn.hidden = true;
         insightBox.hidden = false;
         choicesWrap.hidden = false;
@@ -471,7 +488,13 @@ export function createMissionModal(
 
       const whenBlock = document.createElement('div');
       whenBlock.className = 'rule-block rule-block--when';
-      whenBlock.innerHTML = `<span class="rule-tag">WHEN</span><span class="rule-static">${rb.whenText}</span>`;
+      const whenTag = document.createElement('span');
+      whenTag.className = 'rule-tag';
+      whenTag.textContent = 'WHEN';
+      const whenStatic = document.createElement('span');
+      whenStatic.className = 'rule-static';
+      whenStatic.textContent = rb.whenText;
+      whenBlock.append(whenTag, whenStatic);
 
       const ifBlock = document.createElement('div');
       ifBlock.className = 'rule-block rule-block--if';

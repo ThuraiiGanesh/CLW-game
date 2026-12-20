@@ -29,6 +29,7 @@ export interface ProgressState {
   passCode: string | null;
   redeemedAt: number | null;
   leaderboardSubmitted: boolean;
+  submittedEntryId: string | null;
   submittedRank: number | null;
   submittedMode: 'live' | 'local' | null;
   muted: boolean;
@@ -74,6 +75,7 @@ export function createInitialProgress(): ProgressState {
     passCode: null,
     redeemedAt: null,
     leaderboardSubmitted: false,
+    submittedEntryId: null,
     submittedRank: null,
     submittedMode: null,
     muted: false,
@@ -112,32 +114,83 @@ export function loadProgress(customStorage?: StorageLike): ProgressState {
       typeof parsed.profile.name === 'string' &&
       parsed.profile.name.trim().length > 0
         ? {
-            name: parsed.profile.name.trim(),
-            school: typeof parsed.profile.school === 'string' ? parsed.profile.school.trim() : '',
-            signedInAt: typeof parsed.profile.signedInAt === 'number' ? parsed.profile.signedInAt : Date.now(),
+            name: parsed.profile.name.trim().slice(0, 24),
+            school: typeof parsed.profile.school === 'string' ? parsed.profile.school.trim().slice(0, 40) : '',
+            signedInAt:
+              typeof parsed.profile.signedInAt === 'number' && Number.isFinite(parsed.profile.signedInAt)
+                ? parsed.profile.signedInAt
+                : Date.now(),
           }
         : null;
+
+    // Strictly rebuild attemptsByMission over known MissionIds with finite non-negative ints
+    const attemptsByMission: Partial<Record<MissionId, number>> = {};
+    if (parsed.attemptsByMission && typeof parsed.attemptsByMission === 'object') {
+      const rawAttempts = parsed.attemptsByMission as Record<string, unknown>;
+      for (const id of VALID_IDS) {
+        const val = rawAttempts[id];
+        if (typeof val === 'number' && Number.isFinite(val) && val >= 0) {
+          attemptsByMission[id] = Math.min(999, Math.floor(val));
+        }
+      }
+    }
+
+    // Strictly rebuild missionScores over known MissionIds — rejects string XSS & NaN payloads
+    const missionScores: Partial<Record<MissionId, MissionScoreEntry>> = {};
+    if (parsed.missionScores && typeof parsed.missionScores === 'object') {
+      const rawScores = parsed.missionScores as Record<string, unknown>;
+      for (const id of VALID_IDS) {
+        const entry = rawScores[id];
+        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+        const e = entry as Record<string, unknown>;
+        if (typeof e.points !== 'number' || !Number.isFinite(e.points)) continue;
+        if (typeof e.answerTimeMs !== 'number' || !Number.isFinite(e.answerTimeMs)) continue;
+        missionScores[id] = {
+          points: Math.max(0, Math.min(1575, Math.round(e.points))),
+          answerTimeMs: Math.max(0, Math.min(600_000, Math.round(e.answerTimeMs))),
+          timedOut: Boolean(e.timedOut),
+          streakBonus:
+            typeof e.streakBonus === 'number' && Number.isFinite(e.streakBonus)
+              ? Math.max(0, Math.min(125, Math.round(e.streakBonus)))
+              : 0,
+          streakCount:
+            typeof e.streakCount === 'number' && Number.isFinite(e.streakCount)
+              ? Math.max(0, Math.min(6, Math.floor(e.streakCount)))
+              : 0,
+        };
+      }
+    }
 
     return {
       profile,
       noticeboardSeen: Boolean(parsed.noticeboardSeen),
       completedIds,
-      attemptsByMission:
-        parsed.attemptsByMission && typeof parsed.attemptsByMission === 'object'
-          ? { ...parsed.attemptsByMission }
-          : {},
-      missionScores:
-        parsed.missionScores && typeof parsed.missionScores === 'object'
-          ? { ...parsed.missionScores }
-          : {},
-      currentStreak: typeof parsed.currentStreak === 'number' ? Math.max(0, Math.floor(parsed.currentStreak)) : 0,
-      bestStreak: typeof parsed.bestStreak === 'number' ? Math.max(0, Math.floor(parsed.bestStreak)) : 0,
-      startedAt: typeof parsed.startedAt === 'number' ? parsed.startedAt : null,
-      completedAt: typeof parsed.completedAt === 'number' ? parsed.completedAt : null,
-      passCode: typeof parsed.passCode === 'string' ? parsed.passCode : null,
-      redeemedAt: typeof parsed.redeemedAt === 'number' ? parsed.redeemedAt : null,
+      attemptsByMission,
+      missionScores,
+      currentStreak:
+        typeof parsed.currentStreak === 'number' && Number.isFinite(parsed.currentStreak)
+          ? Math.max(0, Math.min(6, Math.floor(parsed.currentStreak)))
+          : 0,
+      bestStreak:
+        typeof parsed.bestStreak === 'number' && Number.isFinite(parsed.bestStreak)
+          ? Math.max(0, Math.min(6, Math.floor(parsed.bestStreak)))
+          : 0,
+      startedAt:
+        typeof parsed.startedAt === 'number' && Number.isFinite(parsed.startedAt) ? parsed.startedAt : null,
+      completedAt:
+        typeof parsed.completedAt === 'number' && Number.isFinite(parsed.completedAt) ? parsed.completedAt : null,
+      passCode: typeof parsed.passCode === 'string' ? parsed.passCode.slice(0, 20) : null,
+      redeemedAt:
+        typeof parsed.redeemedAt === 'number' && Number.isFinite(parsed.redeemedAt) ? parsed.redeemedAt : null,
       leaderboardSubmitted: Boolean(parsed.leaderboardSubmitted),
-      submittedRank: typeof parsed.submittedRank === 'number' ? parsed.submittedRank : null,
+      submittedEntryId:
+        typeof parsed.submittedEntryId === 'string' && parsed.submittedEntryId.length > 0
+          ? parsed.submittedEntryId.slice(0, 64)
+          : null,
+      submittedRank:
+        typeof parsed.submittedRank === 'number' && Number.isFinite(parsed.submittedRank) && parsed.submittedRank > 0
+          ? Math.floor(parsed.submittedRank)
+          : null,
       submittedMode:
         parsed.submittedMode === 'live' || parsed.submittedMode === 'local'
           ? parsed.submittedMode
@@ -237,18 +290,22 @@ export function completeMission(
   };
 
   if (!already && scoreMeta) {
+    // Anti-exploit invariant: any prior wrong attempt on this mission forces 0 pts & resets streak
+    const hadPriorFailure = attempts > 0;
+    const safePoints = hadPriorFailure ? 0 : Math.max(0, Math.round(scoreMeta.points));
+    const safeStreakBonus = hadPriorFailure ? 0 : Math.max(0, Math.round(scoreMeta.streakBonus ?? 0));
     const newStreak =
-      scoreMeta.points > 0
-        ? (typeof scoreMeta.streakCount === 'number' ? scoreMeta.streakCount : state.currentStreak + 1)
+      !hadPriorFailure && safePoints > 0
+        ? (typeof scoreMeta.streakCount === 'number' ? Math.min(6, Math.max(1, Math.floor(scoreMeta.streakCount))) : Math.min(6, state.currentStreak + 1))
         : 0;
     next = {
       ...recordMissionScore(
         next,
         id,
-        scoreMeta.points,
+        safePoints,
         scoreMeta.answerTimeMs,
         scoreMeta.timedOut,
-        scoreMeta.streakBonus ?? 0,
+        safeStreakBonus,
         newStreak,
       ),
       currentStreak: newStreak,

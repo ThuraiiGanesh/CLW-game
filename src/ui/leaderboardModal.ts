@@ -5,6 +5,7 @@ export interface LeaderboardModalOptions {
   currentPlayerName?: string;
   currentPlayerScore?: number;
   currentRank?: number | null;
+  currentEntryId?: string | null;
   onClose: () => void;
 }
 
@@ -68,10 +69,15 @@ export function createLeaderboardModal(
 
     body.replaceChildren();
 
-    if (options.currentRank) {
+    const liveMatchIdx = options.currentEntryId
+      ? entries.findIndex((e) => e.id === options.currentEntryId)
+      : -1;
+    const displayRank = liveMatchIdx >= 0 ? liveMatchIdx + 1 : options.currentRank;
+
+    if (displayRank) {
       const myBanner = document.createElement('div');
       myBanner.className = 'lb-you-banner';
-      myBanner.textContent = `Your rank: #${options.currentRank} of ${Math.max(totalPlayers, options.currentRank)} · ${options.currentPlayerScore ?? 0} pts`;
+      myBanner.textContent = `Your rank: #${displayRank} of ${Math.max(totalPlayers, displayRank)} · ${options.currentPlayerScore ?? 0} pts`;
       body.append(myBanner);
     }
 
@@ -132,11 +138,12 @@ export function createLeaderboardModal(
 
     entries.forEach((entry, idx) => {
       const li = document.createElement('li');
-      const isYou =
-        Boolean(options.currentPlayerName) &&
-        entry.name === options.currentPlayerName &&
-        entry.score === options.currentPlayerScore &&
-        (options.currentRank ? idx + 1 === options.currentRank : true);
+      const isYou = options.currentEntryId
+        ? entry.id === options.currentEntryId
+        : Boolean(options.currentPlayerName) &&
+          entry.name === options.currentPlayerName &&
+          entry.score === options.currentPlayerScore &&
+          (displayRank ? idx + 1 === displayRank : true);
       li.className = `lb-row${isYou ? ' is-you' : ''}`;
 
       const rank = document.createElement('span');

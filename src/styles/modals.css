@@ -1159,53 +1159,11 @@
   white-space: nowrap;
 }
 
-.lb-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding-top: 0.5rem;
-  border-top: 2px dashed var(--np-parchment-deep);
-  flex-wrap: wrap;
-}
-
-.lb-privacy-note {
-  font-size: 0.68rem;
-  font-weight: 600;
-  color: var(--np-ink-soft);
-}
-
-.lb-staff-link {
-  min-height: 36px;
-  padding: 0.25rem 0.55rem;
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: var(--clw-cobalt);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-.staff-pin-form {
-  display: grid;
-  gap: 0.6rem;
-  padding: 0.5rem 0;
-}
-
 .pass-badge-pts {
   font-family: var(--font-mono);
   font-size: 0.64rem;
   font-weight: 700;
   color: var(--compliant-deep);
-}
-
-.pass-dup-note {
-  background: var(--scanner-bg);
-  border: 2px solid var(--scanner-amber);
-  padding: 0.45rem 0.65rem;
-  font-size: 0.74rem;
-  font-weight: 700;
-  color: #7d4c00;
-  text-align: center;
 }
 
 /* Animated Combo Streak Banner inside Mission Complete & Goodie Pass */

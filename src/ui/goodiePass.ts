@@ -107,20 +107,24 @@ export function createGoodiePassModal(
       ? 'Best Streak'
       : '1st-Try';
 
-  stats.innerHTML = `
-    <div class="pass-stat">
-      <span class="pass-stat-val" data-testid="pass-score-val">${totalScore}/${MAX_TOTAL_POINTS}</span>
-      <span class="pass-stat-label">Points</span>
-    </div>
-    <div class="pass-stat">
-      <span class="pass-stat-val" data-testid="pass-rank-val">${rankOrStreak}</span>
-      <span class="pass-stat-label">${rankOrStreakLabel}</span>
-    </div>
-    <div class="pass-stat">
-      <span class="pass-stat-val">${totalTimeMs > 0 ? formatTimeSeconds(totalTimeMs) : 'FAST'}</span>
-      <span class="pass-stat-label">Quiz Time</span>
-    </div>
-  `;
+  const makeStat = (value: string, label: string, testId?: string) => {
+    const box = document.createElement('div');
+    box.className = 'pass-stat';
+    const valEl = document.createElement('span');
+    valEl.className = 'pass-stat-val';
+    if (testId) valEl.dataset.testid = testId;
+    valEl.textContent = value;
+    const lblEl = document.createElement('span');
+    lblEl.className = 'pass-stat-label';
+    lblEl.textContent = label;
+    box.append(valEl, lblEl);
+    return box;
+  };
+  stats.append(
+    makeStat(`${totalScore}/${MAX_TOTAL_POINTS}`, 'Points', 'pass-score-val'),
+    makeStat(rankOrStreak, rankOrStreakLabel, 'pass-rank-val'),
+    makeStat(totalTimeMs > 0 ? formatTimeSeconds(totalTimeMs) : 'FAST', 'Quiz Time'),
+  );
 
   if (state.bestStreak >= 2 && state.submittedRank) {
     const streakNote = document.createElement('div');
@@ -138,11 +142,17 @@ export function createGoodiePassModal(
     const tile = document.createElement('div');
     tile.className = 'pass-badge-tile';
     const ms = state.missionScores[m.id]?.points ?? 0;
-    tile.innerHTML = `
-      <span class="pass-badge-emoji" aria-hidden="true">${m.badgeIcon}</span>
-      <span class="pass-badge-name">${m.badgeName}</span>
-      <span class="pass-badge-pts">${ms} pts</span>
-    `;
+    const emojiEl = document.createElement('span');
+    emojiEl.className = 'pass-badge-emoji';
+    emojiEl.setAttribute('aria-hidden', 'true');
+    emojiEl.textContent = m.badgeIcon;
+    const nameEl = document.createElement('span');
+    nameEl.className = 'pass-badge-name';
+    nameEl.textContent = m.badgeName;
+    const ptsEl = document.createElement('span');
+    ptsEl.className = 'pass-badge-pts';
+    ptsEl.textContent = `${ms} pts`;
+    tile.append(emojiEl, nameEl, ptsEl);
     badgesGrid.append(tile);
   }
 

@@ -41,7 +41,7 @@ export function drawRectOutline(
   w: number,
   h: number,
   fill: string,
-  outline = '#1A1E2E',
+  outline = '#172438',
 ): void {
   ctx.fillStyle = outline;
   ctx.fillRect(x, y, w, h);
@@ -58,7 +58,7 @@ export function drawPixelShadow(
   alpha = 0.28,
 ): void {
   ctx.save();
-  ctx.fillStyle = `rgba(26, 30, 46, ${alpha})`;
+  ctx.fillStyle = `rgba(23, 36, 56, ${alpha})`;
   ctx.fillRect(Math.round(cx - rx), Math.round(cy - ry + 1), Math.round(rx * 2), Math.round(ry * 2 - 2));
   ctx.fillRect(Math.round(cx - rx + 1), Math.round(cy - ry), Math.round(rx * 2 - 2), Math.round(ry * 2));
   ctx.restore();

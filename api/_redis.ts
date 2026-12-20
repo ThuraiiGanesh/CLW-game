@@ -1,7 +1,12 @@
+import { createHash, randomUUID } from 'node:crypto';
 import { Redis } from '@upstash/redis';
 
 export const ZSET_KEY = 'clw:lb:zset';
 export const PUBLIC_HASH_KEY = 'clw:lb:public';
+export const MAX_STORED_ENTRIES = 500;
+const RATE_LIMIT_WINDOW_SEC = 60;
+const MAX_SUBMISSIONS_PER_IP = 40;
+const MAX_SUBMISSIONS_PER_NAME = 3;
 
 export interface PublicLeaderboardEntry {
   id: string;
@@ -20,6 +25,10 @@ export interface RedisLike {
   zadd(key: string, item: { score: number; member: string }): Promise<unknown>;
   hmget<T extends Record<string, unknown>>(key: string, ...fields: string[]): Promise<T | null>;
   hset(key: string, values: Record<string, unknown>): Promise<unknown>;
+  incr?(key: string): Promise<number>;
+  expire?(key: string, seconds: number): Promise<unknown>;
+  zremrangebyrank?(key: string, start: number, stop: number): Promise<unknown>;
+  hdel?(key: string, ...fields: string[]): Promise<unknown>;
 }
 
 let cachedRedis: Redis | null = null;
@@ -144,6 +153,13 @@ export function validateScorePayload(
   if (firstTryClears === 0 && score !== 0) {
     return { ok: false, error: 'Score must be 0 when no missions were cleared on first try.' };
   }
+  // Time-vs-score consistency check for flawless 6/6 runs (+6 rounding cushion)
+  if (firstTryClears === 6) {
+    const maxSpeedAdjusted = MAX_TOTAL_SCORE - Math.floor((totalTimeMs / 25_000) * 100) + 6;
+    if (score > maxSpeedAdjusted) {
+      return { ok: false, error: 'Score is inconsistent with completion time.' };
+    }
+  }
 
   return {
     ok: true,
@@ -159,17 +175,42 @@ export function validateScorePayload(
 
 function parsePublicEntry(raw: unknown): PublicLeaderboardEntry | null {
   if (!raw) return null;
-  const obj = typeof raw === 'string' ? (JSON.parse(raw) as Record<string, unknown>) : (raw as Record<string, unknown>);
+  let obj: Record<string, unknown> | null = null;
+  if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') obj = parsed as Record<string, unknown>;
+    } catch {
+      return null;
+    }
+  } else if (typeof raw === 'object') {
+    obj = raw as Record<string, unknown>;
+  }
   if (!obj || typeof obj.id !== 'string' || typeof obj.name !== 'string') return null;
+  const cleanName = sanitizeText(obj.name, 24);
+  if (!cleanName) return null;
   return {
     id: obj.id,
-    name: obj.name,
-    school: typeof obj.school === 'string' ? obj.school : '',
-    score: Number(obj.score) || 0,
-    totalTimeMs: Number(obj.totalTimeMs) || 0,
-    firstTryClears: Number(obj.firstTryClears) || 0,
+    name: cleanName,
+    school: sanitizeText(obj.school, 40),
+    score: Math.max(0, Math.min(MAX_TOTAL_SCORE, Number(obj.score) || 0)),
+    totalTimeMs: Math.max(0, Math.min(600_000, Number(obj.totalTimeMs) || 0)),
+    firstTryClears: Math.max(0, Math.min(6, Math.floor(Number(obj.firstTryClears) || 0))),
     submittedAt: Number(obj.submittedAt) || 0,
   };
+}
+
+function hashIdentifier(value: string): string {
+  return createHash('sha256').update(value).digest('hex').slice(0, 16);
+}
+
+async function isRateLimited(redis: RedisLike, key: string, maxRequests: number): Promise<boolean> {
+  if (!redis.incr || !redis.expire) return false;
+  const count = await redis.incr(key);
+  if (count === 1) {
+    await redis.expire(key, RATE_LIMIT_WINDOW_SEC);
+  }
+  return count > maxRequests;
 }
 
 export async function handleGetLeaderboard(
@@ -203,6 +244,7 @@ export async function handlePostScore(
   redis: RedisLike | null,
   body: unknown,
   now = Date.now(),
+  clientIp?: string,
 ): Promise<{
   status: number;
   payload: Record<string, unknown>;
@@ -216,7 +258,26 @@ export async function handlePostScore(
   }
 
   const data = validation.data;
-  const id = `e_${now}_${Math.random().toString(36).slice(2, 8)}`;
+
+  // Shared-WiFi-safe rate limits (hashed identifiers only — raw IP is never stored)
+  if (clientIp && clientIp.trim()) {
+    const ipKey = `clw:rl:ip:${hashIdentifier(clientIp.trim())}`;
+    if (await isRateLimited(redis, ipKey, MAX_SUBMISSIONS_PER_IP)) {
+      return {
+        status: 429,
+        payload: { error: 'Too many submissions — please wait a minute and try again.' },
+      };
+    }
+  }
+  const nameKey = `clw:rl:name:${hashIdentifier(data.name.toLowerCase())}`;
+  if (await isRateLimited(redis, nameKey, MAX_SUBMISSIONS_PER_NAME)) {
+    return {
+      status: 429,
+      payload: { error: 'Too many submissions — please wait a minute and try again.' },
+    };
+  }
+
+  const id = `e_${now}_${randomUUID().slice(0, 8)}`;
   const publicEntry: PublicLeaderboardEntry = {
     id,
     name: data.name,
@@ -231,10 +292,21 @@ export async function handlePostScore(
   await redis.zadd(ZSET_KEY, { score: compositeScore, member: id });
   await redis.hset(PUBLIC_HASH_KEY, { [id]: JSON.stringify(publicEntry) });
 
-  const [rankIdx, totalPlayers] = await Promise.all([
+  let [rankIdx, totalPlayers] = await Promise.all([
     redis.zrevrank(ZSET_KEY, id),
     redis.zcard(ZSET_KEY),
   ]);
+
+  // Bound Redis storage to the top 500 leaderboard entries
+  if (totalPlayers > MAX_STORED_ENTRIES && redis.zremrangebyrank && redis.hdel) {
+    const stopIdx = totalPlayers - MAX_STORED_ENTRIES - 1;
+    const evicted = await redis.zrange(ZSET_KEY, 0, stopIdx);
+    await redis.zremrangebyrank(ZSET_KEY, 0, stopIdx);
+    if (evicted.length > 0) {
+      await redis.hdel(PUBLIC_HASH_KEY, ...evicted);
+    }
+    totalPlayers = Math.min(totalPlayers, MAX_STORED_ENTRIES);
+  }
 
   return {
     status: 200,

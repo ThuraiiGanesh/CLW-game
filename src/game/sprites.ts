@@ -666,7 +666,7 @@ export function drawNpcPortrait(
   if (!ctx) return;
   ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = cleared ? '#D4F5E5' : '#EFE5D0';
+  ctx.fillStyle = cleared ? '#D4F5E5' : PALETTE.parchment;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(src, 0, 0, canvas.width, canvas.height);
 }

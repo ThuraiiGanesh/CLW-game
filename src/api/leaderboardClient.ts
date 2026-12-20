@@ -46,7 +46,31 @@ function readLocalPublic(): PublicLeaderboardEntry[] {
     const raw = localStorage.getItem(LOCAL_PUBLIC_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? sortEntries(parsed) : [];
+    if (!Array.isArray(parsed)) return [];
+    const cleaned: PublicLeaderboardEntry[] = [];
+    for (const item of parsed) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+      const e = item as Record<string, unknown>;
+      if (typeof e.id !== 'string' || typeof e.name !== 'string') continue;
+      const name = e.name.trim().slice(0, 24);
+      if (!name) continue;
+      const score = typeof e.score === 'number' && Number.isFinite(e.score) ? e.score : 0;
+      const totalTimeMs = typeof e.totalTimeMs === 'number' && Number.isFinite(e.totalTimeMs) ? e.totalTimeMs : 0;
+      const firstTryClears =
+        typeof e.firstTryClears === 'number' && Number.isFinite(e.firstTryClears) ? e.firstTryClears : 0;
+      const submittedAt =
+        typeof e.submittedAt === 'number' && Number.isFinite(e.submittedAt) ? e.submittedAt : 0;
+      cleaned.push({
+        id: e.id.slice(0, 64),
+        name,
+        school: typeof e.school === 'string' ? e.school.trim().slice(0, 40) : '',
+        score: Math.max(0, Math.min(1575, Math.round(score))),
+        totalTimeMs: Math.max(0, Math.min(600_000, Math.round(totalTimeMs))),
+        firstTryClears: Math.max(0, Math.min(6, Math.floor(firstTryClears))),
+        submittedAt,
+      });
+    }
+    return sortEntries(cleaned);
   } catch {
     return [];
   }
@@ -116,6 +140,25 @@ export async function submitScore(payload: SubmitScorePayload): Promise<SubmitSc
           entry: data.entry ?? null,
         };
       }
+    } else if (res.status !== 404) {
+      // Real backend rejection (400/403/413/415/429/500): report honestly instead of faking a local save
+      let errMsg = 'Unable to save score right now. Please try again.';
+      try {
+        const errData = (await res.json()) as { error?: unknown };
+        if (typeof errData.error === 'string' && errData.error.trim()) {
+          errMsg = errData.error.trim();
+        }
+      } catch {
+        // Keep generic message
+      }
+      return {
+        mode: 'live',
+        saved: false,
+        rank: null,
+        totalPlayers: 0,
+        entry: null,
+        error: errMsg,
+      };
     }
   } catch {
     // Fall back to local leaderboard storage

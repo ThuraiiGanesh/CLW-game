@@ -106,7 +106,9 @@ export class GameEngine {
 
     this.handleResize();
     this.bindEvents();
-    this.exposeDebugHook();
+    if (import.meta.env.DEV) {
+      this.exposeDebugHook();
+    }
     this.updateNearbyStation();
 
     // Seed initial gentle snowfall across the viewport so frame #1 looks magical!
@@ -132,6 +134,7 @@ export class GameEngine {
   }
 
   private exposeDebugHook(): void {
+    if (!import.meta.env.DEV) return;
     (window as unknown as Record<string, unknown>).__CLW_GAME__ = {
       getState: (): GameSnapshot => ({
         playerTile: this.getPlayerTile(),

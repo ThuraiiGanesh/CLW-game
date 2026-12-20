@@ -115,6 +115,10 @@ class SfxEngine {
 
   private pumpBgm(): void {
     if (this.muted || !this.ctx || !this.masterGain || this.ctx.state !== 'running') return;
+    // Prevent oscillator burst if resuming a backgrounded mobile tab after several seconds
+    if (this.nextNoteTime < this.ctx.currentTime - 0.1) {
+      this.nextNoteTime = this.ctx.currentTime + 0.05;
+    }
     const lookAhead = 0.25;
     while (this.nextNoteTime < this.ctx.currentTime + lookAhead) {
       const idx = this.bgmStep % BGM_MELODY.length;
@@ -152,6 +156,10 @@ class SfxEngine {
 
     osc.connect(gain);
     gain.connect(this.masterGain);
+    osc.onended = () => {
+      osc.disconnect();
+      gain.disconnect();
+    };
     osc.start(startTime);
     osc.stop(startTime + duration + 0.02);
   }
@@ -179,6 +187,10 @@ class SfxEngine {
 
     osc.connect(gain);
     gain.connect(this.masterGain);
+    osc.onended = () => {
+      osc.disconnect();
+      gain.disconnect();
+    };
     osc.start(now);
     osc.stop(now + duration + 0.02);
   }

@@ -8,3 +8,8 @@ Thumbs.db
 test-screenshots/
 __pycache__/
 *.pyc
+.env
+.env.*
+!.env.example
+*.pem
+*.key

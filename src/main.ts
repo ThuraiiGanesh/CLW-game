@@ -82,15 +82,20 @@ function bootstrap(): void {
         totalTimeMs: getTotalAnswerTimeMs(state),
         firstTryClears: countFirstTryClears(state),
       });
-      state = {
-        ...state,
-        leaderboardSubmitted: true,
-        submittedRank: res.rank,
-        submittedMode: res.mode,
-      };
-      saveProgress(state);
-      if (activeModal?.el.dataset.testid === 'goodie-pass-modal') {
-        openGoodiePass();
+      if (res.saved) {
+        state = {
+          ...state,
+          leaderboardSubmitted: true,
+          submittedEntryId: res.entry?.id ?? null,
+          submittedRank: res.rank,
+          submittedMode: res.mode,
+        };
+        saveProgress(state);
+        if (activeModal?.el.dataset.testid === 'goodie-pass-modal') {
+          openGoodiePass();
+        }
+      } else if (res.error) {
+        hud.showToast(res.error, 2800);
       }
     } finally {
       submitting = false;
@@ -156,6 +161,7 @@ function bootstrap(): void {
       currentPlayerName: state.profile?.name,
       currentPlayerScore: state.completedIds.length >= MISSIONS.length ? getTotalScore(state) : undefined,
       currentRank: state.submittedRank,
+      currentEntryId: state.submittedEntryId,
       onClose: closeActiveModal,
     });
     uiLayer.append(activeModal.el);
@@ -194,7 +200,8 @@ function bootstrap(): void {
     guideOpen = false;
     const mission = MISSION_MAP[id];
     const alreadyCleared = state.completedIds.includes(id);
-    activeModal = createMissionModal(mission, alreadyCleared, state.missionScores[id], state.currentStreak, {
+    const priorAttempts = state.attemptsByMission[id] ?? 0;
+    activeModal = createMissionModal(mission, alreadyCleared, state.missionScores[id], state.currentStreak, priorAttempts, {
       onClose: closeActiveModal,
       onWrongAttempt: (mid) => {
         state = recordMissionAttempt(state, mid);
