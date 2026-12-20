@@ -89,21 +89,57 @@ function drawWindowGlint(
   }
 }
 
+function drawSnowCap(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  icicleStep = 8,
+): void {
+  // Subtle crisp top snowbank with scalloped bottom edge
+  ctx.fillStyle = PALETTE.ink;
+  ctx.fillRect(x, y, w, 3);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(x + 1, y + 1, w - 2, 2);
+  ctx.fillStyle = '#DCEAF7';
+  ctx.fillRect(x + 1, y + 2, w - 2, 1);
+
+  for (let i = 2; i < w - 3; i += 5) {
+    const dripH = (i % 10 === 2) ? 2 : 1;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(x + i, y + 2, 3, dripH);
+  }
+
+  // Delicate glistening ice-blue icicles along eaves
+  if (icicleStep > 0) {
+    for (let i = 4; i < w - 4; i += icicleStep) {
+      ctx.fillStyle = '#85C4E8';
+      ctx.fillRect(x + i, y + 4, 1, 3);
+      ctx.fillStyle = '#E8F7FF';
+      ctx.fillRect(x + i, y + 4, 1, 1);
+    }
+  }
+}
+
 function drawPottedPlant(ctx: CanvasRenderingContext2D, x: number, y: number): void {
-  // Terracotta pot
+  // Frosty timber planter pot
   ctx.fillStyle = PALETTE.ink;
   ctx.fillRect(x, y + 4, 6, 5);
-  ctx.fillStyle = '#C96D42';
+  ctx.fillStyle = PALETTE.wood;
   ctx.fillRect(x + 1, y + 5, 4, 3);
-  ctx.fillStyle = '#E58A5E';
+  ctx.fillStyle = PALETTE.woodLight;
   ctx.fillRect(x, y + 4, 6, 1);
-  // Leaves
+  // Frosted evergreen shrub with holly berry
   ctx.fillStyle = PALETTE.ink;
   ctx.fillRect(x - 1, y, 8, 4);
-  ctx.fillStyle = PALETTE.treeMid;
+  ctx.fillStyle = PALETTE.treeDark;
   ctx.fillRect(x, y + 1, 6, 3);
-  ctx.fillStyle = PALETTE.treeLight;
-  ctx.fillRect(x + 1, y, 4, 2);
+  ctx.fillStyle = PALETTE.treeMid;
+  ctx.fillRect(x + 1, y + 1, 4, 2);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(x, y, 6, 1);
+  ctx.fillStyle = PALETTE.redBright;
+  ctx.fillRect(x + 4, y + 2, 1, 1);
 }
 
 // 1. BobaDrop Kiosk (64x56)
@@ -117,14 +153,14 @@ function buildBoba(): BuildingRenderer {
   ctx.fillStyle = 'rgba(26,30,46,0.18)';
   ctx.fillRect(2, 52, 60, 4);
 
-  // Cream stucco walls
-  drawRectOutline(ctx, 4, 20, 56, 33, '#FAF1DC');
-  ctx.fillStyle = '#E5D5B4';
-  ctx.fillRect(5, 46, 54, 6); // plinth
+  // Frosted cabin cream walls
+  drawRectOutline(ctx, 4, 20, 56, 33, '#F4F8FD');
+  ctx.fillStyle = '#D5E3F2';
+  ctx.fillRect(5, 46, 54, 6); // snow-trimmed plinth
   ctx.fillStyle = PALETTE.ink;
   ctx.fillRect(5, 46, 54, 1);
 
-  // Roof deck
+  // Cabin crimson roof deck
   drawRectOutline(ctx, 2, 10, 60, 12, PALETTE.coral);
   ctx.fillStyle = PALETTE.coralLight;
   ctx.fillRect(3, 11, 58, 2);
@@ -132,7 +168,7 @@ function buildBoba(): BuildingRenderer {
   ctx.fillRect(3, 19, 58, 2);
 
   // Giant pixel boba cup sign on roof!
-  drawRectOutline(ctx, 25, 2, 14, 16, '#FFF2D6');
+  drawRectOutline(ctx, 25, 2, 14, 16, '#FFF6E3');
   // Straw
   ctx.fillStyle = PALETTE.ink;
   ctx.fillRect(31, 0, 3, 5);
@@ -140,6 +176,8 @@ function buildBoba(): BuildingRenderer {
   ctx.fillRect(32, 0, 1, 4);
   // Lid
   drawRectOutline(ctx, 23, 5, 18, 3, PALETTE.coralLight);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(24, 5, 6, 1); // dusting of snow on lid
   // Tea fill
   ctx.fillStyle = '#D59C68';
   ctx.fillRect(26, 9, 12, 8);
@@ -153,28 +191,47 @@ function buildBoba(): BuildingRenderer {
   drawRectOutline(ctx, 10, 13, 44, 7, PALETTE.ink);
   drawTinyText(ctx, 'BOBA DROP', 32, 14, PALETTE.goldLight);
 
-  // Striped coral/cream awning
+  // Snow-capped eaves flanking boba sign (no icicles over lettering!)
+  drawSnowCap(ctx, 2, 9, 22, 0);
+  drawSnowCap(ctx, 40, 9, 22, 0);
+  // Dainty icicles strictly on the outer roof corners clear of plaque text
+  for (const ix of [4, 7, 56, 59]) {
+    ctx.fillStyle = '#85C4E8';
+    ctx.fillRect(ix, 13, 1, 3);
+    ctx.fillStyle = '#E8F7FF';
+    ctx.fillRect(ix, 13, 1, 1);
+  }
+
+  // Striped crimson/snow awning
   for (let i = 0; i < 10; i++) {
     const ax = 2 + i * 6;
     ctx.fillStyle = PALETTE.ink;
     ctx.fillRect(ax, 22, 6, 7);
-    ctx.fillStyle = i % 2 === 0 ? PALETTE.coral : '#FFF8EA';
+    ctx.fillStyle = i % 2 === 0 ? PALETTE.coral : '#F6FAFF';
     ctx.fillRect(ax + 1, 22, 5, 5);
-    ctx.fillStyle = i % 2 === 0 ? PALETTE.coralDark : '#E8D9BF';
+    ctx.fillStyle = i % 2 === 0 ? PALETTE.coralDark : '#CFE1F2';
     ctx.fillRect(ax + 1, 26, 5, 1);
+    if (i % 2 === 1) {
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(ax + 1, 22, 5, 1);
+    }
   }
 
-  // Serving window & counter
-  drawWindowGlint(ctx, 10, 31, 28, 12, '#A7E4F5', '#68B4CE');
-  // Counter shelf
+  // Warm cozy golden serving window & counter
+  drawWindowGlint(ctx, 10, 31, 28, 12, '#FFE08A', '#C98924');
+  ctx.fillStyle = '#FFF7D6';
+  ctx.fillRect(12, 33, 5, 3);
+  // Counter shelf with light snow dusting
   drawRectOutline(ctx, 8, 41, 32, 4, PALETTE.woodLight);
   ctx.fillStyle = PALETTE.woodDark;
   ctx.fillRect(9, 43, 30, 1);
 
-  // Cute wooden door
+  // Cozy wooden cabin door with glowing window pane
   drawRectOutline(ctx, 43, 32, 12, 20, PALETTE.wood);
-  ctx.fillStyle = '#89D1F2';
+  ctx.fillStyle = '#FFE08A';
   ctx.fillRect(45, 34, 8, 6);
+  ctx.fillStyle = '#FFF9DF';
+  ctx.fillRect(46, 35, 2, 2);
   ctx.fillStyle = PALETTE.gold;
   ctx.fillRect(51, 42, 2, 2);
 
@@ -194,12 +251,12 @@ function buildBoba(): BuildingRenderer {
     height: h,
     base: c,
     drawOverlay: (ctx, x, y, time, cleared) => {
-      // Bobbing tapioca pearls inside roof cup
+      // Bobbing tapioca pearls inside roof cup (clear of BOBA DROP plaque!)
       const pOff = Math.sin(time * 4) > 0 ? 0 : 1;
       ctx.fillStyle = '#2B1F1E';
-      ctx.fillRect(x + 28, y + 14 + pOff, 2, 2);
-      ctx.fillRect(x + 31, y + 15 - pOff, 2, 2);
-      ctx.fillRect(x + 34, y + 14 + pOff, 2, 2);
+      ctx.fillRect(x + 28, y + 10 + pOff, 2, 2);
+      ctx.fillRect(x + 31, y + 11 - pOff, 2, 2);
+      ctx.fillRect(x + 34, y + 10 + pOff, 2, 2);
 
       // Rising steam pixel puffs above cup
       const s = Math.floor(time * 3) % 4;
@@ -242,12 +299,14 @@ function buildArcade(): BuildingRenderer {
   ctx.fillStyle = PALETTE.cyan;
   ctx.fillRect(5, 29, 54, 2);
 
-  // Marquee roof
+  // Marquee roof with fluffy snowdrift & icicles
   drawRectOutline(ctx, 2, 4, 60, 15, PALETTE.cobaltDark);
   ctx.fillStyle = PALETTE.cobaltLight;
   ctx.fillRect(3, 5, 58, 2);
-  drawRectOutline(ctx, 8, 8, 48, 9, '#111827');
+  drawRectOutline(ctx, 8, 8, 48, 9, '#111D30');
   drawTinyText(ctx, 'ARCADE', 32, 10, PALETTE.cyanLight);
+  drawSnowCap(ctx, 2, 3, 25, 8);
+  drawSnowCap(ctx, 37, 3, 25, 8);
 
   // Pixel joystick roof ornament
   ctx.fillStyle = PALETTE.ink;
@@ -262,12 +321,12 @@ function buildArcade(): BuildingRenderer {
   ctx.fillStyle = '#1E345A';
   ctx.fillRect(9, 34, 22, 12);
 
-  // Arcade doors
+  // Warm glowing arcade glass doors
   drawRectOutline(ctx, 38, 32, 16, 20, '#1B2742');
-  ctx.fillStyle = '#6CE5F7';
+  ctx.fillStyle = '#FFE08A';
   ctx.fillRect(40, 34, 5, 11);
   ctx.fillRect(47, 34, 5, 11);
-  ctx.fillStyle = '#FFFFFF';
+  ctx.fillStyle = '#FFF9DF';
   ctx.fillRect(41, 35, 1, 4);
   ctx.fillRect(48, 35, 1, 4);
   ctx.fillStyle = PALETTE.gold;
@@ -349,6 +408,7 @@ function buildEsports(): BuildingRenderer {
     ctx.fillRect(6 + i * 9, 20, 5, 2);
   }
   drawTinyText(ctx, 'ESPORTS', 32, 11, '#FFFFFF');
+  drawSnowCap(ctx, 2, 5, 60, 10);
 
   // Gaming desk + twin monitors
   drawRectOutline(ctx, 10, 38, 44, 10, PALETTE.inkSoft);
@@ -356,10 +416,10 @@ function buildEsports(): BuildingRenderer {
   ctx.fillRect(11, 39, 42, 1);
   // Monitors
   drawRectOutline(ctx, 13, 30, 14, 9, '#1A263D');
-  ctx.fillStyle = PALETTE.cyan;
+  ctx.fillStyle = '#85C4E8';
   ctx.fillRect(14, 31, 12, 6);
   drawRectOutline(ctx, 37, 30, 14, 9, '#1A263D');
-  ctx.fillStyle = PALETTE.coralLight;
+  ctx.fillStyle = PALETTE.gold;
   ctx.fillRect(38, 31, 12, 6);
 
   // Contract podium on front right
@@ -424,10 +484,13 @@ function buildServer(): BuildingRenderer {
     ctx.fillRect(4 + i * 6, 17, 4, 2);
   }
 
-  // AC unit on roof left
+  // AC unit on roof left with light snow cap
   drawRectOutline(ctx, 6, 2, 12, 8, '#8E9CB2');
   ctx.fillStyle = '#2B3545';
   ctx.fillRect(8, 3, 6, 6);
+  drawSnowCap(ctx, 19, 7, 27, 9);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(6, 2, 12, 1);
 
   // Glass-front server rack bays
   drawRectOutline(ctx, 8, 22, 22, 24, '#182130');
@@ -516,11 +579,12 @@ function buildAiDesk(): BuildingRenderer {
   drawRectOutline(ctx, 4, 14, 4, 28, '#C8D6EB');
   drawRectOutline(ctx, 48, 14, 4, 28, '#C8D6EB');
 
-  // Sleek cyan-cobalt roof
+  // Sleek frosted cyan-cobalt roof with snowcap
   drawRectOutline(ctx, 2, 8, 52, 10, PALETTE.cobalt);
   ctx.fillStyle = PALETTE.cyan;
   ctx.fillRect(3, 9, 50, 2);
   drawTinyText(ctx, 'AI DESK', 28, 11, '#FFFFFF');
+  drawSnowCap(ctx, 2, 7, 52, 9);
 
   // Twin antennas
   ctx.fillStyle = PALETTE.ink;
@@ -573,38 +637,43 @@ function buildHq(): BuildingRenderer {
   ctx.fillStyle = 'rgba(26,30,46,0.22)';
   ctx.fillRect(2, 56, 76, 4);
 
-  // Cream grand stone facade
-  drawRectOutline(ctx, 4, 18, 72, 39, '#F7F1E2');
-  ctx.fillStyle = '#E4D8BE';
+  // Frosty stone facade
+  drawRectOutline(ctx, 4, 18, 72, 39, '#F3F8FD');
+  ctx.fillStyle = '#CFE0F2';
   ctx.fillRect(5, 49, 70, 7);
 
-  // Cobalt stepped gable roof
+  // Sapphire stepped gable roof with alpine snowcaps & icicles
   drawRectOutline(ctx, 2, 10, 76, 11, PALETTE.cobalt);
   drawRectOutline(ctx, 10, 4, 60, 8, PALETTE.cobaltLight);
   drawRectOutline(ctx, 20, 0, 40, 6, PALETTE.cobaltDark);
   ctx.fillStyle = PALETTE.gold;
   ctx.fillRect(3, 19, 74, 2);
   ctx.fillRect(22, 1, 36, 1);
+  drawSnowCap(ctx, 20, 0, 40, 0);
+  drawSnowCap(ctx, 10, 4, 11, 0);
+  drawSnowCap(ctx, 59, 4, 11, 0);
+  drawSnowCap(ctx, 2, 10, 10, 6);
+  drawSnowCap(ctx, 68, 10, 10, 6);
 
   // Grand CLW N16 banner
   drawRectOutline(ctx, 16, 11, 48, 8, '#102447');
   drawTinyText(ctx, 'CLW N16 HQ', 40, 13, PALETTE.goldLight);
 
-  // Twin columns framing entrance
+  // Twin frosted stone columns framing entrance
   drawRectOutline(ctx, 22, 24, 6, 32, '#FFFFFF');
-  ctx.fillStyle = '#D5DFED';
+  ctx.fillStyle = '#D1E2F3';
   ctx.fillRect(26, 25, 1, 30);
   drawRectOutline(ctx, 52, 24, 6, 32, '#FFFFFF');
-  ctx.fillStyle = '#D5DFED';
+  ctx.fillStyle = '#D1E2F3';
   ctx.fillRect(56, 25, 1, 30);
 
-  // Glazed side windows
-  drawWindowGlint(ctx, 9, 28, 10, 12);
-  drawWindowGlint(ctx, 61, 28, 10, 12);
+  // Cozy golden glowing side windows
+  drawWindowGlint(ctx, 9, 28, 10, 12, '#FFE08A', '#B57B1E');
+  drawWindowGlint(ctx, 61, 28, 10, 12, '#FFE08A', '#B57B1E');
 
-  // Double glass entrance doors
+  // Double warm glowing entrance doors
   drawRectOutline(ctx, 30, 34, 20, 22, PALETTE.cobaltDark);
-  ctx.fillStyle = '#8AD3F5';
+  ctx.fillStyle = '#FFE49E';
   ctx.fillRect(32, 36, 7, 19);
   ctx.fillRect(41, 36, 7, 19);
   ctx.fillStyle = '#FFFFFF';

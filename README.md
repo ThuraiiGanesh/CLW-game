@@ -1,11 +1,11 @@
 # CLW Quest — NP Computing with Law (N16) Open House Game
 
-A mobile-first, Pokémon-style 16-bit pixel-art LegalTech route adventure built for the **Ngee Ann Polytechnic Diploma in Computing with Law (N16)** Open House booth. Visitors scan a QR code, sign in with just their **Name** (and optional **School**), follow a winding trail across **6 sequential stops** using a floating finger joystick, scan traps with scrambled answer choices under a **25s speed timer**, climb the **Top 3 Leaderboard**, and claim their **Goodie Pass**.
+A mobile-first, Pokémon-style 16-bit pixel-art LegalTech route adventure set in a **Snowy Frost Campus** winter wonderland, built for the **Ngee Ann Polytechnic Diploma in Computing with Law (N16)** Open House booth. Visitors scan a QR code, sign in with just their **Name** (and optional **School**), follow a winding snowy trail across **6 sequential stops** using a floating finger joystick, scan traps with scrambled answer choices under a **25s speed timer**, climb the **Top 3 Leaderboard**, and claim their **Goodie Pass**.
 
 ## What Makes It Fun
 
 1. **Simple Check-In:** Only **Name / Nickname** (required) and **School** (optional) — zero phone number or login friction. Includes a direct link to the official **NP Diploma in Computing with Law (N16)** page.
-2. **Pokémon-Style Winding Route (`22 × 54` Trail):** Start at the South Entrance Plaza and follow animated golden chevrons along the S-curve trail. Clear each stop to burst open the security gate leading to the next zone!
+2. **Snowy Frost Campus (`22 × 54` Trail):** Explore crisp powder-blue snowfields lined with snow-capped alpine pines, twinkling fairy-light hedges, scarf-wearing snowmen, frozen ice ponds with wooden footbridges, alpine cabins, warm golden lantern pools, bitmap-font signboards, continuous falling snowfall, and snow-capped buildings! Clear each stop to burst open the security gate ahead.
 3. **Floating Finger Joystick Controls:** Press, slide, and hold anywhere on screen to walk smoothly with your finger (zero tap-to-teleport!). Also includes an optional on-screen **D-Pad + A** toggle and desktop `WASD` / `Arrow Keys` + `Enter` / `Space`.
 4. **Scrambled Options Every Attempt:** Answer choices (Missions 1–5) and `IF / THEN` rule blocks (Mission 6) are shuffled randomly on every open & replay so players can't memorize positions or copy off friends.
 5. **25s Per-Mission Speed Timer & Streak Combo Bonus:** Countdown starts after the LegalTech scanner reveals the choices:

@@ -23,7 +23,7 @@ export function createTitleScreen(options: {
   badges.className = 'title-badge-row';
   const npTag = document.createElement('span');
   npTag.className = 'title-course-tag';
-  npTag.textContent = 'NP · N16';
+  npTag.textContent = '❄️ NP · N16';
   const prizeTag = document.createElement('span');
   prizeTag.className = 'title-open-tag';
   prizeTag.textContent = '🏆 TOP 3 GRAND PRIZE';
@@ -35,7 +35,7 @@ export function createTitleScreen(options: {
 
   const subtitle = document.createElement('p');
   subtitle.className = 'title-subtitle';
-  subtitle.textContent = 'Follow the route, scan 6 tech-law traps, and climb the Top 3!';
+  subtitle.textContent = 'Follow the snowy trail, scan 6 tech-law traps & climb the Top 3!';
 
   const form = document.createElement('form');
   form.className = 'checkin-form';

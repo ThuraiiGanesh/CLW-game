@@ -1,26 +1,26 @@
 :root {
-  /* Palette: Sunlit Singapore Campus 16-bit Pixel Street */
-  --np-ink: #1a1e2e;
-  --np-ink-soft: #3a4259;
-  --np-cream: #faf6ec;
-  --np-parchment: #f0e7d5;
-  --np-parchment-deep: #dfd2b8;
-  --clw-cobalt: #1e5aa8;
-  --clw-cobalt-bright: #2e76d2;
-  --clw-cobalt-deep: #143d75;
-  --scanner-amber: #f4a623;
+  /* Palette: Snowy Frost Campus — Crisp Snowfields & Cozy Golden Lights */
+  --np-ink: #172438;
+  --np-ink-soft: #384f6b;
+  --np-cream: #f6faff;
+  --np-parchment: #e3effb;
+  --np-parchment-deep: #bfd6ee;
+  --clw-cobalt: #23588c;
+  --clw-cobalt-bright: #3374b5;
+  --clw-cobalt-deep: #15395e;
+  --scanner-amber: #f59e0b;
   --scanner-gold: #ffd166;
-  --scanner-bg: #fff5d8;
-  --violation-red: #d9383a;
-  --violation-deep: #9e2123;
-  --violation-bg: #fdecec;
-  --compliant-jade: #1f9d68;
-  --compliant-deep: #146e48;
-  --compliant-bg: #e7f7ef;
-  --canopy-green: #2e7d5b;
-  --street-sky: #4a9d7e;
-  --coral-accent: #e85d52;
-  --cyan-tech: #13a8c4;
+  --scanner-bg: #fff7df;
+  --violation-red: #d6334a;
+  --violation-deep: #961a2c;
+  --violation-bg: #fdecef;
+  --compliant-jade: #1b9974;
+  --compliant-deep: #116b51;
+  --compliant-bg: #e3f7f0;
+  --canopy-green: #226670;
+  --street-sky: #5b8fb9;
+  --coral-accent: #c93b4e;
+  --cyan-tech: #229ec4;
 
   /* Typography */
   --font-pixel: 'Press Start 2P', 'Courier New', monospace;

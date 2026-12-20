@@ -108,6 +108,14 @@ export class GameEngine {
     this.bindEvents();
     this.exposeDebugHook();
     this.updateNearbyStation();
+
+    // Seed initial gentle snowfall across the viewport so frame #1 looks magical!
+    for (let i = 0; i < 24; i++) {
+      this.particles.spawnSnowflake(
+        this.camX + Math.random() * (this.viewW / this.scale),
+        this.camY + Math.random() * (this.viewH / this.scale),
+      );
+    }
   }
 
   private getCurrentStopIndex(): number {
@@ -449,13 +457,13 @@ export class GameEngine {
     this.elapsed += dt;
     if (this.gateBumpCooldown > 0) this.gateBumpCooldown -= dt;
 
-    // Ambient drifting leaves near player viewport
+    // Continuous gentle snowfall across the winter campus viewport
     this.leafTimer += dt;
-    if (this.leafTimer > 1.2) {
+    if (this.leafTimer > 0.14) {
       this.leafTimer = 0;
-      this.particles.spawnLeaf(
-        this.camX + Math.random() * (this.viewW / this.scale),
-        this.camY + Math.random() * (this.viewH / this.scale) * 0.4,
+      this.particles.spawnSnowflake(
+        this.camX + Math.random() * (this.viewW / this.scale + 24) - 12,
+        this.camY - 6 + Math.random() * 14,
       );
     }
 
@@ -576,15 +584,33 @@ export class GameEngine {
     const ctx = this.ctx;
     ctx.imageSmoothingEnabled = false;
 
-    ctx.fillStyle = '#38764C';
+    ctx.fillStyle = '#B8D4EE';
     ctx.fillRect(0, 0, this.viewW, this.viewH);
 
     ctx.save();
     ctx.scale(this.scale, this.scale);
     ctx.translate(-Math.round(this.camX), -Math.round(this.camY));
 
-    // 1. Baked ground tilemap
+    // 1. Baked winter ground tilemap
     ctx.drawImage(this.mapAssets.ground, 0, 0);
+
+    // 1b. Flat ice ponds & cozy golden lantern snow pools underneath depth-sorted actors
+    const pondFrame = Math.floor(this.elapsed * 2.2) % 2;
+    for (const p of MAP_PROPS) {
+      const px = p.tileX * TILE_SIZE;
+      const py = p.tileY * TILE_SIZE;
+      if (p.kind === 'icePond') {
+        ctx.drawImage(this.mapAssets.icePond[pondFrame], px, py);
+      } else if (p.kind === 'lamp') {
+        const pulse = 0.24 + 0.06 * Math.sin(this.elapsed * 2.8 + p.tileX);
+        ctx.save();
+        ctx.fillStyle = `rgba(255, 224, 130, ${pulse})`;
+        ctx.beginPath();
+        ctx.ellipse(px + 8, py + 11, 16, 9, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
 
     // 2. Animated golden directional chevrons along the ACTIVE leg of the route!
     const currentLeg = this.getCurrentStopIndex();
@@ -607,7 +633,7 @@ export class GameEngine {
         ? `rgba(31, 157, 104, ${pulse})`
         : `rgba(255, 209, 102, ${pulse})`;
       ctx.fillRect(s.interactTile.x * 16 + 1, s.interactTile.y * 16 + 1, 14, 14);
-      ctx.strokeStyle = this.completedIds.has(s.id) ? '#146E48' : '#1A1E2E';
+      ctx.strokeStyle = this.completedIds.has(s.id) ? '#116B51' : '#172438';
       ctx.lineWidth = 1;
       ctx.strokeRect(s.interactTile.x * 16 + 1.5, s.interactTile.y * 16 + 1.5, 13, 13);
     }
@@ -636,13 +662,14 @@ export class GameEngine {
     // Props
     const treeFrame = Math.floor(this.elapsed * 1.4) % 2;
     const fountainFrame = Math.floor(this.elapsed * 5) % 3;
+    const fairyFrame = Math.floor(this.elapsed * 2.4) % 2;
     for (const p of MAP_PROPS) {
       const px = p.tileX * TILE_SIZE;
       const py = p.tileY * TILE_SIZE;
       if (p.kind === 'tree') {
         items.push({
           sortY: py + 15,
-          draw: () => ctx.drawImage(this.mapAssets.trees[treeFrame], px - 5, py - 14),
+          draw: () => ctx.drawImage(this.mapAssets.trees[treeFrame], px - 5, py - 16),
         });
       } else if (p.kind === 'fountain') {
         items.push({
@@ -659,6 +686,49 @@ export class GameEngine {
           sortY: py + 12,
           draw: () => ctx.drawImage(this.mapAssets.bench, px - 2, py + 2),
         });
+      } else if (p.kind === 'snowman') {
+        items.push({
+          sortY: py + 14,
+          draw: () => ctx.drawImage(this.mapAssets.snowmen[fairyFrame], px, py - 6),
+        });
+      } else if (p.kind === 'hedge') {
+        items.push({
+          sortY: py + 13,
+          draw: () => ctx.drawImage(this.mapAssets.hedges[fairyFrame], px, py + 1),
+        });
+      } else if (p.kind === 'cabin') {
+        items.push({
+          sortY: py + 31,
+          draw: () => ctx.drawImage(this.mapAssets.cabin, px, py - 2),
+        });
+      } else if (p.kind === 'cafeTable') {
+        items.push({
+          sortY: py + 14,
+          draw: () => ctx.drawImage(this.mapAssets.cafeTable, px - 3, py - 3),
+        });
+      } else if (p.kind === 'vending') {
+        items.push({
+          sortY: py + 14,
+          draw: () => ctx.drawImage(this.mapAssets.vending, px + 1, py - 6),
+        });
+      } else if (p.kind === 'bikeRack') {
+        items.push({
+          sortY: py + 12,
+          draw: () => ctx.drawImage(this.mapAssets.bikeRack, px - 2, py + 4),
+        });
+      } else if (p.kind === 'hollyBush') {
+        items.push({
+          sortY: py + 12,
+          draw: () => ctx.drawImage(this.mapAssets.hollyBush, px, py + 2),
+        });
+      } else if (p.kind === 'sign' && p.label) {
+        const signCanvas = this.mapAssets.signs[p.label];
+        if (signCanvas) {
+          items.push({
+            sortY: py + 13,
+            draw: () => ctx.drawImage(signCanvas, Math.round(px + 8 - signCanvas.width / 2), py - 4),
+          });
+        }
       }
     }
 
@@ -757,7 +827,7 @@ export class GameEngine {
         ctx.fillRect(x + dx - 3, y + dy - 1, 6, 2);
       }
     };
-    drawShape(0, 1, 'rgba(26, 30, 46, 0.72)');
+    drawShape(0, 1, 'rgba(23, 36, 56, 0.72)');
     drawShape(0, 0, '#FFD166');
   }
 
@@ -766,22 +836,24 @@ export class GameEngine {
     const rightX = (gate.xEnd + 1) * TILE_SIZE;
     const y = gate.y * TILE_SIZE;
 
-    // Twin cobalt security pylons flanking the trail
+    // Twin winter sapphire security pylons with snow caps flanking the trail
     for (const px of [leftX - 3, rightX - 5]) {
-      ctx.fillStyle = '#1A1E2E';
+      ctx.fillStyle = '#172438';
       ctx.fillRect(px, y - 4, 8, 18);
-      ctx.fillStyle = '#1E5AA8';
+      ctx.fillStyle = '#23588C';
       ctx.fillRect(px + 1, y - 3, 6, 16);
-      ctx.fillStyle = unlocked ? '#56D89B' : '#FF6163';
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(px + 1, y - 4, 6, 1);
+      ctx.fillStyle = unlocked ? '#56D8B0' : '#FF6B7D';
       ctx.fillRect(px + 2, y - 2, 4, 4);
     }
 
     if (!unlocked) {
-      // Pulsing amber/red holographic laser barrier
+      // Pulsing amber/crimson laser barrier
       const pulse = 0.6 + 0.35 * Math.sin(this.elapsed * 7);
       ctx.save();
       ctx.globalAlpha = pulse;
-      ctx.fillStyle = '#D9383A';
+      ctx.fillStyle = '#D6334A';
       ctx.fillRect(leftX + 5, y + 4, rightX - leftX - 10, 4);
       ctx.fillStyle = '#FFD166';
       ctx.fillRect(leftX + 5, y + 5, rightX - leftX - 10, 2);
@@ -789,11 +861,11 @@ export class GameEngine {
 
       // Compact lock tag floating at center
       const midX = (leftX + rightX) / 2;
-      ctx.fillStyle = '#1A1E2E';
+      ctx.fillStyle = '#172438';
       ctx.fillRect(Math.round(midX - 16), y - 8, 32, 9);
       ctx.fillStyle = '#FFD166';
       ctx.fillRect(Math.round(midX - 15), y - 7, 30, 7);
-      ctx.fillStyle = '#1A1E2E';
+      ctx.fillStyle = '#172438';
       ctx.font = 'bold 4.8px "Space Grotesk", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -822,11 +894,11 @@ export class GameEngine {
       const w = ctx.measureText(label).width + 6;
       const lx = Math.round(cx - w / 2);
       const ly = Math.round(s.drawY - 8);
-      ctx.fillStyle = '#1A1E2E';
+      ctx.fillStyle = '#172438';
       ctx.fillRect(lx, ly, Math.round(w), 9);
-      ctx.fillStyle = cleared ? '#56D89B' : '#FFD166';
+      ctx.fillStyle = cleared ? '#56D8B0' : '#FFD166';
       ctx.fillRect(lx + 1, ly + 1, Math.round(w) - 2, 7);
-      ctx.fillStyle = '#1A1E2E';
+      ctx.fillStyle = '#172438';
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'center';
       ctx.fillText(label, cx, ly + 4.8);
@@ -835,25 +907,25 @@ export class GameEngine {
 
   private drawFloatingJoystick(ctx: CanvasRenderingContext2D, joy: FloatingJoystick): void {
     ctx.save();
-    // Outer ring
-    ctx.fillStyle = 'rgba(250, 246, 236, 0.25)';
-    ctx.strokeStyle = 'rgba(26, 30, 46, 0.72)';
+    // Frosted ice outer ring
+    ctx.fillStyle = 'rgba(246, 250, 255, 0.3)';
+    ctx.strokeStyle = 'rgba(23, 36, 56, 0.72)';
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.arc(joy.originX, joy.originY, JOYSTICK_MAX_RADIUS, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Inner guide ticks
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+    // Inner ice guide ring
+    ctx.strokeStyle = 'rgba(133, 196, 232, 0.65)';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(joy.originX, joy.originY, JOYSTICK_MAX_RADIUS - 10, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Thumb knob
+    // Cozy golden lantern thumb knob
     ctx.fillStyle = '#FFD166';
-    ctx.strokeStyle = '#1A1E2E';
+    ctx.strokeStyle = '#172438';
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.arc(joy.currX, joy.currY, 18, 0, Math.PI * 2);

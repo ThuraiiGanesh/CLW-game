@@ -3,7 +3,7 @@
   position: absolute;
   inset: 0;
   z-index: var(--z-modal);
-  background: rgba(16, 22, 34, 0.68);
+  background: rgba(15, 29, 48, 0.62);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -16,8 +16,11 @@
   width: min(500px, 100%);
   max-height: calc(100dvh - 24px);
   overflow-y: auto;
-  background: var(--np-cream);
-  box-shadow: var(--px-shadow-lg);
+  background: linear-gradient(180deg, #ffffff 0%, var(--np-cream) 16%, #eef5fc 100%);
+  border-top: 5px solid #ffffff;
+  box-shadow:
+    inset 0 3px 0 rgba(133, 196, 232, 0.45),
+    var(--px-shadow-lg);
   padding: var(--sp-4);
   display: flex;
   flex-direction: column;
@@ -117,7 +120,7 @@
 /* Artifact stage */
 .artifact-stage {
   position: relative;
-  background: #eef1f7;
+  background: #e6f1fc;
   border: 3px solid var(--np-ink);
   padding: var(--sp-3);
   overflow: hidden;
@@ -466,7 +469,7 @@
 }
 
 .choice-btn:hover {
-  background: #fff9e8;
+  background: #fff8e1;
   transform: translateY(-1px);
 }
 
@@ -556,8 +559,11 @@
   width: min(460px, 100%);
   max-height: calc(100dvh - 24px);
   overflow-y: auto;
-  background: linear-gradient(160deg, #fffdf4 0%, #fff4d2 50%, #f1f7ff 100%);
-  box-shadow: var(--px-shadow-lg);
+  background: linear-gradient(160deg, #f8fbff 0%, #fff6d9 52%, #e1effc 100%);
+  border-top: 6px solid #ffffff;
+  box-shadow:
+    inset 0 3px 0 rgba(133, 196, 232, 0.45),
+    var(--px-shadow-lg);
   padding: var(--sp-4);
   display: flex;
   flex-direction: column;
@@ -813,16 +819,20 @@
 
 /* =========================================
    Pixel Town Noticeboard (Instructions)
+   Frosted alpine timber board with snowdrift cap
    ========================================= */
 .noticeboard-card {
+  position: relative;
   width: min(440px, 100%);
   max-height: calc(100dvh - 24px);
   overflow-y: auto;
-  background: #b57c48;
+  background: #825b43;
   border: 5px solid var(--np-ink);
+  border-top: 10px solid #f6faff;
   box-shadow:
-    inset 0 0 0 5px #8e5c31,
-    0 12px 28px rgba(16, 22, 34, 0.48);
+    inset 0 4px 0 0 #d9ebf9,
+    inset 0 0 0 5px #5c4130,
+    0 12px 28px rgba(15, 29, 48, 0.5);
   padding: 1.15rem;
   display: flex;
   flex-direction: column;
@@ -832,10 +842,10 @@
 
 .noticeboard-header {
   text-align: center;
-  background: #fff8e7;
+  background: #f6faff;
   border: 3px solid var(--np-ink);
   padding: 0.65rem 0.75rem;
-  box-shadow: 0 3px 0 rgba(26, 30, 46, 0.35);
+  box-shadow: 0 3px 0 rgba(23, 36, 56, 0.35);
 }
 
 .noticeboard-title {
@@ -925,8 +935,11 @@
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  background: var(--np-cream);
-  box-shadow: var(--px-shadow-lg);
+  background: linear-gradient(180deg, #ffffff 0%, var(--np-cream) 16%, #ebf4fd 100%);
+  border-top: 5px solid #ffffff;
+  box-shadow:
+    inset 0 3px 0 rgba(133, 196, 232, 0.45),
+    var(--px-shadow-lg);
   padding: var(--sp-4);
   border-radius: 2px;
   overflow: hidden;
@@ -986,7 +999,7 @@
 }
 
 .lb-you-banner {
-  background: #e6f0ff;
+  background: #dcecfb;
   border: 2px solid var(--clw-cobalt);
   padding: 0.45rem 0.65rem;
   font-size: 0.82rem;
@@ -1025,18 +1038,18 @@
 }
 
 .lb-podium-slot.is-first {
-  background: linear-gradient(180deg, #fff4bd 0%, #ffffff 70%);
+  background: linear-gradient(180deg, #ffeaa3 0%, #f8fbff 75%);
   padding-top: 0.7rem;
   padding-bottom: 0.7rem;
   box-shadow: 0 4px 0 var(--np-ink);
 }
 
 .lb-podium-slot.is-second {
-  background: linear-gradient(180deg, #eceff5 0%, #ffffff 70%);
+  background: linear-gradient(180deg, #dceaf7 0%, #f8fbff 75%);
 }
 
 .lb-podium-slot.is-third {
-  background: linear-gradient(180deg, #f7dfca 0%, #ffffff 70%);
+  background: linear-gradient(180deg, #f3d5bc 0%, #f8fbff 75%);
 }
 
 .lb-podium-slot.is-empty {

@@ -76,22 +76,22 @@ export class ParticlePool {
     p.size = 2;
     p.life = 0;
     p.maxLife = 0.28;
-    p.color = '#F5EDD9';
+    p.color = '#F2F8FF';
     p.gravity = 0;
   }
 
-  spawnLeaf(x: number, y: number): void {
+  spawnSnowflake(x: number, y: number): void {
     const p = this.acquire();
     if (!p) return;
     p.active = true;
     p.x = x;
     p.y = y;
-    p.vx = 6 + Math.random() * 10;
-    p.vy = 10 + Math.random() * 8;
-    p.size = 2;
+    p.vx = -6 + Math.random() * 14;
+    p.vy = 13 + Math.random() * 12;
+    p.size = Math.random() > 0.65 ? 2 : 1.5;
     p.life = 0;
-    p.maxLife = 2.6 + Math.random() * 1.4;
-    p.color = Math.random() > 0.5 ? '#8AD979' : '#FFF4A8';
+    p.maxLife = 3.2 + Math.random() * 1.8;
+    p.color = Math.random() > 0.35 ? '#FFFFFF' : '#CBE4F7';
     p.gravity = 0;
   }
 
@@ -207,7 +207,7 @@ export class ParticlePool {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.lineWidth = 2.6;
-      ctx.strokeStyle = '#1A1E2E';
+      ctx.strokeStyle = '#172438';
       ctx.strokeText(ft.text, Math.round(ft.x), Math.round(ft.y));
       ctx.fillStyle = ft.color;
       ctx.fillText(ft.text, Math.round(ft.x), Math.round(ft.y));
