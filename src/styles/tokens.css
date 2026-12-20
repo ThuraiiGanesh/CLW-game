@@ -1,0 +1,70 @@
+:root {
+  /* Palette: Sunlit Singapore Campus 16-bit Pixel Street */
+  --np-ink: #1a1e2e;
+  --np-ink-soft: #3a4259;
+  --np-cream: #faf6ec;
+  --np-parchment: #f0e7d5;
+  --np-parchment-deep: #dfd2b8;
+  --clw-cobalt: #1e5aa8;
+  --clw-cobalt-bright: #2e76d2;
+  --clw-cobalt-deep: #143d75;
+  --scanner-amber: #f4a623;
+  --scanner-gold: #ffd166;
+  --scanner-bg: #fff5d8;
+  --violation-red: #d9383a;
+  --violation-deep: #9e2123;
+  --violation-bg: #fdecec;
+  --compliant-jade: #1f9d68;
+  --compliant-deep: #146e48;
+  --compliant-bg: #e7f7ef;
+  --canopy-green: #2e7d5b;
+  --street-sky: #4a9d7e;
+  --coral-accent: #e85d52;
+  --cyan-tech: #13a8c4;
+
+  /* Typography */
+  --font-pixel: 'Press Start 2P', 'Courier New', monospace;
+  --font-body: 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', monospace;
+
+  /* Spacing scale (0.25rem increments) */
+  --sp-1: 0.25rem;
+  --sp-2: 0.5rem;
+  --sp-3: 0.75rem;
+  --sp-4: 1rem;
+  --sp-5: 1.25rem;
+  --sp-6: 1.5rem;
+
+  /* Z-layers */
+  --z-canvas: 1;
+  --z-hud: 20;
+  --z-dpad: 30;
+  --z-drawer: 40;
+  --z-title: 50;
+  --z-modal: 60;
+  --z-toast: 70;
+
+  /* Crisp stepped pixel border shadows */
+  --px-shadow-sm:
+    0 2px 0 0 var(--np-ink),
+    0 -2px 0 0 var(--np-ink),
+    2px 0 0 0 var(--np-ink),
+    -2px 0 0 0 var(--np-ink),
+    0 5px 0 0 rgba(26, 30, 46, 0.26);
+
+  --px-shadow-md:
+    0 3px 0 0 var(--np-ink),
+    0 -3px 0 0 var(--np-ink),
+    3px 0 0 0 var(--np-ink),
+    -3px 0 0 0 var(--np-ink),
+    0 8px 0 0 rgba(26, 30, 46, 0.28);
+
+  --px-shadow-lg:
+    0 3px 0 0 var(--np-ink),
+    0 -3px 0 0 var(--np-ink),
+    3px 0 0 0 var(--np-ink),
+    -3px 0 0 0 var(--np-ink),
+    0 0 0 3px var(--np-cream),
+    0 0 0 6px var(--np-ink),
+    0 12px 28px rgba(20, 26, 42, 0.42);
+}

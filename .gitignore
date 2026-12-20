@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.vercel/
+*.log
+*.local
+.DS_Store
+Thumbs.db
+test-screenshots/
+__pycache__/
+*.pyc
