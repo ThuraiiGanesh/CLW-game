@@ -1,3 +1,5 @@
+import { inject } from '@vercel/analytics';
+
 import './styles/tokens.css';
 import './styles/main.css';
 import './styles/modals.css';
@@ -30,6 +32,7 @@ import { createNoticeboardModal } from './ui/noticeboardModal';
 import { createTitleScreen } from './ui/titleScreen';
 
 function bootstrap(): void {
+  inject();
   const canvas = document.getElementById('game-canvas') as HTMLCanvasElement | null;
   const uiLayer = document.getElementById('ui-layer') as HTMLElement | null;
   if (!canvas || !uiLayer) throw new Error('Missing root app elements');
