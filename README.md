@@ -8,11 +8,13 @@ A mobile-first, Pokémon-style 16-bit pixel-art LegalTech route adventure built 
 2. **Pokémon-Style Winding Route (`22 × 54` Trail):** Start at the South Entrance Plaza and follow animated golden chevrons along the S-curve trail. Clear each stop to burst open the security gate leading to the next zone!
 3. **Floating Finger Joystick Controls:** Press, slide, and hold anywhere on screen to walk smoothly with your finger (zero tap-to-teleport!). Also includes an optional on-screen **D-Pad + A** toggle and desktop `WASD` / `Arrow Keys` + `Enter` / `Space`.
 4. **Scrambled Options Every Attempt:** Answer choices (Missions 1–5) and `IF / THEN` rule blocks (Mission 6) are shuffled randomly on every open & replay so players can't memorize positions or copy off friends.
-5. **25s Per-Mission Speed Timer:** Countdown starts after the LegalTech scanner reveals the choices:
-   - **1st-try correct:** `100` base + up to `100` speed bonus (`100–200 pts`, max `1,200 pts`).
-   - **Wrong answer or timeout:** `0 pts` for that mission — players can still retry to unlock the next gate and claim their Goodie Pass!
+5. **25s Per-Mission Speed Timer & Streak Combo Bonus:** Countdown starts after the LegalTech scanner reveals the choices:
+   - **1st-try correct:** `100` base + up to `100` speed bonus (`100–200 pts`).
+   - **Streak Combo Bonus:** Consecutive 1st-try clears add `+25 pt` per streak tier (`2× = +25`, `3× = +50`, `4× = +75`, `5× = +100`, `6× = +125` — **max `1,575 pts`**!) with floating pixel combo popups & a pulsing `🔥` HUD badge.
+   - **Wrong answer or timeout:** `0 pts` & resets streak to `0` — players can still retry to unlock the next gate and claim their Goodie Pass!
    - **Tie-breaker:** Ranked by highest score, then fastest total answer time.
-6. **Live Top-3 Leaderboard & Anti-Screenshot Goodie Pass:** Gold/Silver/Bronze pixel podium + Top 50 list. At `6/6`, visitors get a live ticking Goodie Pass with a shimmering pixel trophy and 2-step **Booth Staff: Tap to Redeem** stamp.
+6. **Ambient 16-Bit Chiptune Music + SFX:** Zero-dependency Web Audio Pokémon-town loop (pauses automatically when the tab is hidden), toggled alongside SFX via the HUD mute button.
+7. **Live Top-3 Leaderboard & Anti-Screenshot Goodie Pass:** Gold/Silver/Bronze pixel podium + Top 50 list. At `6/6`, visitors get a live ticking Goodie Pass with a shimmering pixel trophy, best streak badge, and 2-step **Booth Staff: Tap to Redeem** stamp.
 
 ## The 6 Sequential Route Stops
 

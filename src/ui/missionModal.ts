@@ -4,6 +4,7 @@ import { drawNpcPortrait } from '../game/sprites';
 import {
   MISSION_TIME_LIMIT_MS,
   calculateMissionScore,
+  calculateStreakBonus,
   formatTimeSeconds,
   shuffleArray,
   type MissionScoreResult,
@@ -115,6 +116,7 @@ export function createMissionModal(
   mission: MissionData,
   alreadyCleared: boolean,
   priorScore: { points: number; answerTimeMs: number } | undefined,
+  currentStreak: number,
   callbacks: MissionModalCallbacks,
 ): { el: HTMLElement; destroy: () => void } {
   const backdrop = document.createElement('div');
@@ -203,7 +205,7 @@ export function createMissionModal(
     completedCount: number,
     allDone: boolean,
     freshUnlock: boolean,
-    earned?: { points: number; answerTimeMs: number; practice?: boolean },
+    earned?: { points: number; answerTimeMs: number; streakBonus?: number; newStreak?: number; practice?: boolean },
   ) => {
     stopTimer();
     isClearedNow = true;
@@ -231,6 +233,15 @@ export function createMissionModal(
       bTitle.textContent = '✓ MISSION ALREADY CLEARED';
     }
     banner.append(bTitle, document.createTextNode(mission.successFeedback));
+
+    // Animated floating Combo Bonus banner when hitting 2×, 3×, 4×... streaks!
+    let comboEl: HTMLElement | null = null;
+    if (freshUnlock && earned && !earned.practice && (earned.newStreak ?? 0) >= 2 && (earned.streakBonus ?? 0) > 0) {
+      comboEl = document.createElement('div');
+      comboEl.className = 'combo-banner';
+      comboEl.dataset.testid = 'combo-popup';
+      comboEl.textContent = `🔥 ${earned.newStreak}× STREAK COMBO! +${earned.streakBonus} BONUS`;
+    }
 
     const badgeCard = document.createElement('div');
     badgeCard.className = 'badge-unlock-card';
@@ -272,7 +283,11 @@ export function createMissionModal(
       actionRow.append(replayBtn);
     }
 
-    body.append(banner, badgeCard, actionRow);
+    if (comboEl) {
+      body.append(comboEl, banner, badgeCard, actionRow);
+    } else {
+      body.append(banner, badgeCard, actionRow);
+    }
     queueMicrotask(() => (actionRow.querySelector('button') as HTMLButtonElement | null)?.focus());
   };
 
@@ -310,7 +325,12 @@ export function createMissionModal(
     timerText.textContent = '⏱ 25.0s';
     const timerPts = document.createElement('span');
     timerPts.className = 'mission-timer-pts';
-    timerPts.textContent = isPractice ? 'PRACTICE' : '+200 PTS';
+    const nextBonus = calculateStreakBonus(currentStreak + 1);
+    timerPts.textContent = isPractice
+      ? 'PRACTICE'
+      : nextBonus > 0
+        ? `+200 · 🔥${currentStreak + 1}× (+${nextBonus})`
+        : '+200 PTS';
     timerRow.append(timerText, timerPts);
 
     const timerTrack = document.createElement('div');
@@ -357,10 +377,14 @@ export function createMissionModal(
         const elapsed = performance.now() - timerStartPerf;
         remainingMs = Math.max(0, MISSION_TIME_LIMIT_MS - elapsed);
         const pct = (remainingMs / MISSION_TIME_LIMIT_MS) * 100;
-        const preview = calculateMissionScore(remainingMs, hadMistake, false);
+        const preview = calculateMissionScore(remainingMs, hadMistake, false, currentStreak);
 
         timerText.textContent = `⏱ ${formatTimeSeconds(remainingMs)}`;
-        timerPts.textContent = isPractice ? 'PRACTICE' : `+${preview.points} PTS`;
+        timerPts.textContent = isPractice
+          ? 'PRACTICE'
+          : preview.streakBonus > 0
+            ? `+${preview.points} PTS (🔥${preview.newStreak}×)`
+            : `+${preview.points} PTS`;
         timerFill.style.width = `${pct.toFixed(1)}%`;
 
         if (remainingMs <= 6000) {
@@ -430,7 +454,7 @@ export function createMissionModal(
 
     const handleCorrect = () => {
       stopTimer();
-      const scoreMeta = calculateMissionScore(remainingMs, hadMistake, timedOut);
+      const scoreMeta = calculateMissionScore(remainingMs, hadMistake, timedOut, currentStreak);
       if (isPractice) {
         sfx.playSuccess();
         renderCompletedView(MISSIONS.length, false, false, { ...scoreMeta, practice: true });

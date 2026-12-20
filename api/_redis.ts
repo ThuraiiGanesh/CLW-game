@@ -84,8 +84,15 @@ export function sanitizeText(raw: unknown, maxLen: number): string {
     .slice(0, maxLen);
 }
 
+export const MAX_TOTAL_SCORE = 1575; // 6 * 200 + (0+25+50+75+100+125)
+
+export function maxAllowedScoreForFirstTries(firstTryClears: number): number {
+  const k = Math.max(0, Math.min(6, Math.floor(firstTryClears)));
+  return k * 200 + (k > 1 ? ((k - 1) * k * 25) / 2 : 0);
+}
+
 export function computeCompositeRankScore(score: number, totalTimeMs: number): number {
-  const safeScore = Math.max(0, Math.min(1200, Math.round(score)));
+  const safeScore = Math.max(0, Math.min(MAX_TOTAL_SCORE, Math.round(score)));
   const clampedTime = Math.max(0, Math.min(999_999, Math.round(totalTimeMs)));
   return safeScore * 1_000_000 + (999_999 - clampedTime);
 }
@@ -115,7 +122,7 @@ export function validateScorePayload(
   const totalTimeMs = Number(obj.totalTimeMs);
   const firstTryClears = Number(obj.firstTryClears);
 
-  if (!Number.isFinite(score) || !Number.isInteger(score) || score < 0 || score > 1200) {
+  if (!Number.isFinite(score) || !Number.isInteger(score) || score < 0 || score > MAX_TOTAL_SCORE) {
     return { ok: false, error: 'Invalid score value.' };
   }
   if (!Number.isFinite(totalTimeMs) || totalTimeMs < 0 || totalTimeMs > 600_000) {
@@ -130,8 +137,8 @@ export function validateScorePayload(
     return { ok: false, error: 'Invalid first-try count.' };
   }
 
-  // Anti-tamper invariant: each 1st-try clear yields at most 200 pts
-  if (score > firstTryClears * 200) {
+  // Anti-tamper invariant: speed + max consecutive streak bonuses for k first-try clears
+  if (score > maxAllowedScoreForFirstTries(firstTryClears)) {
     return { ok: false, error: 'Score exceeds maximum possible for first-try clears.' };
   }
   if (firstTryClears === 0 && score !== 0) {

@@ -128,7 +128,7 @@ export async function submitScore(payload: SubmitScorePayload): Promise<SubmitSc
     id,
     name: payload.name.trim().slice(0, 24),
     school: payload.school.trim().slice(0, 40),
-    score: Math.max(0, Math.min(1200, Math.round(payload.score))),
+    score: Math.max(0, Math.min(1575, Math.round(payload.score))),
     totalTimeMs: Math.max(0, Math.round(payload.totalTimeMs)),
     firstTryClears: Math.max(0, Math.min(6, Math.round(payload.firstTryClears))),
     submittedAt: now,

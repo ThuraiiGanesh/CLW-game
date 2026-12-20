@@ -17,6 +17,7 @@ export interface HudController {
   update: (state: {
     completedIds: MissionId[];
     totalScore: number;
+    currentStreak: number;
     currentStopIndex: number;
     nearbyStationId: MissionId | null;
     muted: boolean;
@@ -70,10 +71,14 @@ export function createHud(callbacks: HudCallbacks): HudController {
   scoreBadge.className = 'hud-score-badge';
   scoreBadge.dataset.testid = 'hud-score';
   scoreBadge.textContent = '★ 0 PTS';
+  const streakBadge = document.createElement('span');
+  streakBadge.className = 'hud-streak-badge';
+  streakBadge.dataset.testid = 'hud-streak';
+  streakBadge.hidden = true;
   const progressSub = document.createElement('span');
   progressSub.className = 'hud-progress-sub';
   progressSub.textContent = 'ROUTE LOG';
-  metaRow.append(scoreBadge, progressSub);
+  metaRow.append(scoreBadge, streakBadge, progressSub);
 
   progressBtn.append(progressRow, metaRow);
 
@@ -116,7 +121,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
   muteBtn.type = 'button';
   muteBtn.className = 'hud-icon-btn';
   muteBtn.dataset.testid = 'mute-toggle';
-  muteBtn.setAttribute('aria-label', 'Toggle sound effects');
+  muteBtn.setAttribute('aria-label', 'Toggle music and sound effects');
   muteBtn.innerHTML = SVG_SOUND_ON;
   muteBtn.addEventListener('click', () => callbacks.onToggleMute());
 
@@ -282,6 +287,14 @@ export function createHud(callbacks: HudCallbacks): HudController {
       const count = state.completedIds.length;
       progressLabel.textContent = `${count}/${MISSIONS.length}`;
       scoreBadge.textContent = `★ ${state.totalScore} PTS`;
+      if (state.currentStreak >= 2) {
+        streakBadge.hidden = false;
+        streakBadge.textContent = `🔥${state.currentStreak}×`;
+        progressSub.hidden = true;
+      } else {
+        streakBadge.hidden = true;
+        progressSub.hidden = false;
+      }
       const doneSet = new Set(state.completedIds);
       MISSIONS.forEach((m, idx) => {
         ledEls[idx].classList.toggle('is-done', doneSet.has(m.id));
@@ -294,7 +307,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
 
       muteBtn.innerHTML = state.muted ? SVG_SOUND_OFF : SVG_SOUND_ON;
       muteBtn.setAttribute('aria-pressed', String(state.muted));
-      muteBtn.setAttribute('aria-label', state.muted ? 'Unmute sound effects' : 'Mute sound effects');
+      muteBtn.setAttribute('aria-label', state.muted ? 'Unmute music and sound effects' : 'Mute music and sound effects');
 
       if (state.nearbyStationId) {
         const m = MISSION_MAP[state.nearbyStationId];

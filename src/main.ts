@@ -60,6 +60,7 @@ function bootstrap(): void {
     hud.update({
       completedIds: state.completedIds,
       totalScore: getTotalScore(state),
+      currentStreak: state.currentStreak,
       currentStopIndex: getCurrentStopIndex(state),
       nearbyStationId,
       muted: state.muted,
@@ -103,7 +104,7 @@ function bootstrap(): void {
       existingProfile: state.profile,
       completedCount: state.completedIds.length,
       onCheckIn: (profile) => {
-        sfx.unlock();
+        sfx.startBgm();
         sfx.playInteract();
         state = setVisitorProfile(state, profile);
         state = ensureStarted(state);
@@ -193,30 +194,43 @@ function bootstrap(): void {
     guideOpen = false;
     const mission = MISSION_MAP[id];
     const alreadyCleared = state.completedIds.includes(id);
-    activeModal = createMissionModal(mission, alreadyCleared, state.missionScores[id], {
+    activeModal = createMissionModal(mission, alreadyCleared, state.missionScores[id], state.currentStreak, {
       onClose: closeActiveModal,
       onWrongAttempt: (mid) => {
         state = recordMissionAttempt(state, mid);
         saveProgress(state);
+        syncHud();
       },
       onComplete: (mid, scoreMeta) => {
-        const res = completeMission(state, mid, Date.now(), scoreMeta);
+        const res = completeMission(state, mid, Date.now(), {
+          points: scoreMeta.points,
+          answerTimeMs: scoreMeta.answerTimeMs,
+          timedOut: scoreMeta.timedOut,
+          streakBonus: scoreMeta.streakBonus,
+          streakCount: scoreMeta.newStreak,
+        });
         state = res.state;
         saveProgress(state);
         syncHud();
+        const streak = scoreMeta.newStreak;
         if (res.allDone && res.newlyCompleted) {
           sfx.playFanfare();
-          engine.celebrateStation(mid, true);
+          engine.celebrateStation(mid, true, streak, scoreMeta.streakBonus);
           hud.showToast(`6/6 CLEARED! ${getTotalScore(state)} PTS!`, 3200);
           void maybeSubmitLeaderboardScore();
         } else if (res.newlyCompleted) {
-          sfx.playSuccess();
-          engine.celebrateStation(mid, false);
+          if (streak >= 2) {
+            sfx.playCombo(streak);
+          } else {
+            sfx.playSuccess();
+          }
+          engine.celebrateStation(mid, false, streak, scoreMeta.streakBonus);
           const nextIdx = getCurrentStopIndex(state);
           const nextHint = nextIdx < MISSIONS.length ? ` Gate open → ${MISSIONS[nextIdx].shortName}!` : '';
+          const comboTag = streak >= 2 ? ` 🔥${streak}×!` : '';
           hud.showToast(
             scoreMeta.points > 0
-              ? `+${scoreMeta.points} PTS!${nextHint}`
+              ? `+${scoreMeta.points} PTS${comboTag}${nextHint}`
               : `Cleared!${nextHint}`,
             3000,
           );

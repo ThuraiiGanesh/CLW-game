@@ -22,6 +22,16 @@ interface Shockwave {
   color: string;
 }
 
+interface FloatingText {
+  x: number;
+  y: number;
+  vy: number;
+  text: string;
+  color: string;
+  life: number;
+  maxLife: number;
+}
+
 const POOL_SIZE = 160;
 const CONFETTI_COLORS = ['#FFD166', '#1F9D68', '#3C85DE', '#E85D52', '#1CC6E3', '#FFFFFF'];
 
@@ -31,6 +41,7 @@ const CONFETTI_COLORS = ['#FFD166', '#1F9D68', '#3C85DE', '#E85D52', '#1CC6E3', 
 export class ParticlePool {
   private particles: Particle[];
   private waves: Shockwave[] = [];
+  private texts: FloatingText[] = [];
 
   constructor() {
     this.particles = Array.from({ length: POOL_SIZE }, () => ({
@@ -116,6 +127,18 @@ export class ParticlePool {
     });
   }
 
+  spawnFloatingText(x: number, y: number, text: string, color = '#FFD166'): void {
+    this.texts.push({
+      x,
+      y,
+      vy: -22,
+      text,
+      color,
+      life: 0,
+      maxLife: 1.4,
+    });
+  }
+
   update(dt: number): void {
     for (let i = 0; i < this.particles.length; i++) {
       const p = this.particles[i];
@@ -138,6 +161,17 @@ export class ParticlePool {
         continue;
       }
       w.radius = 4 + (w.life / w.maxLife) * w.maxRadius;
+    }
+
+    for (let i = this.texts.length - 1; i >= 0; i--) {
+      const ft = this.texts[i];
+      ft.life += dt;
+      if (ft.life >= ft.maxLife) {
+        this.texts.splice(i, 1);
+        continue;
+      }
+      ft.y += ft.vy * dt;
+      ft.vy *= 0.96;
     }
   }
 
@@ -162,6 +196,21 @@ export class ParticlePool {
       ctx.globalAlpha = alpha;
       ctx.fillStyle = p.color;
       ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
+      ctx.restore();
+    }
+
+    for (const ft of this.texts) {
+      const alpha = Math.max(0, 1 - Math.pow(ft.life / ft.maxLife, 1.8));
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = 'bold 6.5px "Press Start 2P", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = '#1A1E2E';
+      ctx.strokeText(ft.text, Math.round(ft.x), Math.round(ft.y));
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, Math.round(ft.x), Math.round(ft.y));
       ctx.restore();
     }
   }

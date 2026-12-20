@@ -72,22 +72,45 @@ describe('progress state', () => {
     state.showDpad = true;
     state = setVisitorProfile(state, { name: 'Jamie', school: 'NP Sec', signedInAt: 1000 });
     state = markNoticeboardSeen(state);
-    state = completeMission(state, 'boba', 5000, { points: 180, answerTimeMs: 5000, timedOut: false }).state;
-    state = completeMission(state, 'arcade', 10000, { points: 0, answerTimeMs: 25000, timedOut: false }).state;
+    state = completeMission(state, 'boba', 5000, {
+      points: 180,
+      answerTimeMs: 5000,
+      timedOut: false,
+      streakBonus: 0,
+      streakCount: 1,
+    }).state;
+    state = completeMission(state, 'arcade', 10000, {
+      points: 205,
+      answerTimeMs: 5000,
+      timedOut: false,
+      streakBonus: 25,
+      streakCount: 2,
+    }).state;
+    expect(state.currentStreak).toBe(2);
+    expect(state.bestStreak).toBe(2);
+
+    // Wrong attempt resets currentStreak while keeping bestStreak!
+    state = recordMissionAttempt(state, 'esports');
+    expect(state.currentStreak).toBe(0);
+    expect(state.bestStreak).toBe(2);
+
     state = redeemGoodiePass(state, 20000);
     saveProgress(state, store);
 
     const loaded = loadProgress(store);
     expect(loaded.profile?.name).toBe('Jamie');
     expect(loaded.noticeboardSeen).toBe(true);
-    expect(getTotalScore(loaded)).toBe(180);
-    expect(getTotalAnswerTimeMs(loaded)).toBe(30000);
+    expect(getTotalScore(loaded)).toBe(385);
+    expect(getTotalAnswerTimeMs(loaded)).toBe(10000);
+    expect(loaded.bestStreak).toBe(2);
     expect(loaded.redeemedAt).toBe(20000);
 
     const afterReset = resetProgress(loaded, store);
     expect(afterReset.profile).toBeNull();
     expect(afterReset.noticeboardSeen).toBe(false);
     expect(afterReset.completedIds).toEqual([]);
+    expect(afterReset.currentStreak).toBe(0);
+    expect(afterReset.bestStreak).toBe(0);
     expect(getTotalScore(afterReset)).toBe(0);
     expect(afterReset.muted).toBe(true);
     expect(afterReset.showDpad).toBe(true);

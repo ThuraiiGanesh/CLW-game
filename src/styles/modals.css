@@ -1194,3 +1194,32 @@
   color: #7d4c00;
   text-align: center;
 }
+
+/* Animated Combo Streak Banner inside Mission Complete & Goodie Pass */
+.combo-banner {
+  background: linear-gradient(90deg, #ff9f1c 0%, #ffd166 50%, #ff9f1c 100%);
+  color: var(--np-ink);
+  border: 3px solid var(--np-ink);
+  box-shadow: 0 4px 0 var(--np-ink);
+  padding: 0.55rem 0.7rem;
+  text-align: center;
+  font-family: var(--font-pixel);
+  font-size: 0.58rem;
+  line-height: 1.45;
+  animation: combo-pop 340ms cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+
+@keyframes combo-pop {
+  0% { transform: scale(0.65) translateY(8px); opacity: 0; }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+
+.pass-streak-pill {
+  background: #fff3cc;
+  border: 2px solid #c97f0f;
+  color: #7d4200;
+  font-family: var(--font-pixel);
+  font-size: 0.5rem;
+  text-align: center;
+  padding: 0.38rem 0.55rem;
+}

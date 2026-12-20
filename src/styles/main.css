@@ -846,3 +846,21 @@ button:focus-visible,
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Streak Flame Pill in Top HUD */
+.hud-streak-badge {
+  font-family: var(--font-pixel);
+  font-size: 0.48rem;
+  color: #ffffff;
+  background: var(--coral-accent);
+  border: 1.5px solid var(--np-ink);
+  padding: 0.14rem 0.34rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  animation: pulse-streak 1s ease-in-out infinite;
+}
+
+@keyframes pulse-streak {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.07); }
+}

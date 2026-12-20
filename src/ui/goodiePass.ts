@@ -96,20 +96,41 @@ export function createGoodiePassModal(
 
   const stats = document.createElement('div');
   stats.className = 'pass-stats';
+  const rankOrStreak = state.submittedRank
+    ? `#${state.submittedRank}`
+    : state.bestStreak >= 2
+      ? `🔥${state.bestStreak}×`
+      : `${firstTries}/6`;
+  const rankOrStreakLabel = state.submittedRank
+    ? 'Board Rank'
+    : state.bestStreak >= 2
+      ? 'Best Streak'
+      : '1st-Try';
+
   stats.innerHTML = `
     <div class="pass-stat">
       <span class="pass-stat-val" data-testid="pass-score-val">${totalScore}/${MAX_TOTAL_POINTS}</span>
       <span class="pass-stat-label">Points</span>
     </div>
     <div class="pass-stat">
-      <span class="pass-stat-val" data-testid="pass-rank-val">${state.submittedRank ? `#${state.submittedRank}` : `${firstTries}/6`}</span>
-      <span class="pass-stat-label">${state.submittedRank ? 'Board Rank' : '1st-Try'}</span>
+      <span class="pass-stat-val" data-testid="pass-rank-val">${rankOrStreak}</span>
+      <span class="pass-stat-label">${rankOrStreakLabel}</span>
     </div>
     <div class="pass-stat">
       <span class="pass-stat-val">${totalTimeMs > 0 ? formatTimeSeconds(totalTimeMs) : 'FAST'}</span>
       <span class="pass-stat-label">Quiz Time</span>
     </div>
   `;
+
+  if (state.bestStreak >= 2 && state.submittedRank) {
+    const streakNote = document.createElement('div');
+    streakNote.className = 'pass-streak-pill';
+    streakNote.dataset.testid = 'pass-best-streak';
+    streakNote.textContent = `🔥 Best Streak: ${state.bestStreak}× Combo`;
+    card.append(header, hero, streakNote, stats);
+  } else {
+    card.append(header, hero, stats);
+  }
 
   const badgesGrid = document.createElement('div');
   badgesGrid.className = 'pass-badges-grid';
@@ -204,7 +225,7 @@ export function createGoodiePassModal(
     Computing + Singapore Tech Law + LegalTech &amp; AI. Ask our booth seniors how to apply!
   `;
 
-  card.append(header, hero, stats, badgesGrid, redeemBox, actionsRow, pitch);
+  card.append(badgesGrid, redeemBox, actionsRow, pitch);
   backdrop.append(card);
 
   const clockInterval = window.setInterval(() => {

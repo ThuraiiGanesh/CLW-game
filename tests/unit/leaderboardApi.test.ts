@@ -69,9 +69,14 @@ describe('public leaderboard API', () => {
     expect(higher).toBeGreaterThan(fast);
   });
 
-  it('rejects empty name and tampered score ceilings', () => {
+  it('accepts valid combo scores and rejects empty name or tampered score ceilings', () => {
     expect(validateScorePayload({ name: '   ', score: 500, totalTimeMs: 10000, firstTryClears: 4 }).ok).toBe(false);
-    expect(validateScorePayload({ name: 'Cheat', score: 1200, totalTimeMs: 5000, firstTryClears: 2 }).ok).toBe(false);
+    // Valid 6/6 combo score (up to 1575)
+    expect(validateScorePayload({ name: 'Pro', score: 1520, totalTimeMs: 18000, firstTryClears: 6 }).ok).toBe(true);
+    // Exceeds ceiling for 2 first-try clears (max 425)
+    expect(validateScorePayload({ name: 'Cheat', score: 500, totalTimeMs: 5000, firstTryClears: 2 }).ok).toBe(false);
+    // Exceeds global ceiling (1575)
+    expect(validateScorePayload({ name: 'Cheat', score: 1600, totalTimeMs: 5000, firstTryClears: 6 }).ok).toBe(false);
   });
 
   it('stores and ranks entries cleanly with no private contact fields', async () => {

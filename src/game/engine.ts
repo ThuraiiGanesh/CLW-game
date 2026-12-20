@@ -228,12 +228,17 @@ export class GameEngine {
     return true;
   }
 
-  celebrateStation(id: MissionId, isGrandFinale = false): void {
+  celebrateStation(id: MissionId, isGrandFinale = false, streak = 0, streakBonus = 0): void {
     const s = STATION_MAP[id];
     const cx = s.npcTile.x * TILE_SIZE + 8;
     const cy = s.npcTile.y * TILE_SIZE + 4;
-    this.particles.spawnConfetti(cx, cy, isGrandFinale ? 56 : 28);
-    this.particles.spawnShockwave(cx, cy + 8, isGrandFinale ? '#FFD166' : '#56D89B', isGrandFinale ? 110 : 56);
+    this.particles.spawnConfetti(cx, cy, isGrandFinale ? 56 : streak >= 2 ? 38 : 28);
+    this.particles.spawnShockwave(cx, cy + 8, isGrandFinale || streak >= 2 ? '#FFD166' : '#56D89B', isGrandFinale ? 110 : 56);
+    if (streak >= 2 && streakBonus > 0) {
+      this.particles.spawnFloatingText(cx, cy - 16, `${streak}x +${streakBonus}!`, '#FFD166');
+    } else if (isGrandFinale) {
+      this.particles.spawnFloatingText(cx, cy - 16, '6/6 CLEAR!', '#56D89B');
+    }
     if (isGrandFinale) {
       this.particles.spawnShockwave(this.playerX, this.playerY, '#3C85DE', 160);
     }

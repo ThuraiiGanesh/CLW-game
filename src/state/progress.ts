@@ -12,6 +12,8 @@ export interface MissionScoreEntry {
   points: number;
   answerTimeMs: number;
   timedOut: boolean;
+  streakBonus?: number;
+  streakCount?: number;
 }
 
 export interface ProgressState {
@@ -20,6 +22,8 @@ export interface ProgressState {
   completedIds: MissionId[];
   attemptsByMission: Partial<Record<MissionId, number>>;
   missionScores: Partial<Record<MissionId, MissionScoreEntry>>;
+  currentStreak: number;
+  bestStreak: number;
   startedAt: number | null;
   completedAt: number | null;
   passCode: string | null;
@@ -63,6 +67,8 @@ export function createInitialProgress(): ProgressState {
     completedIds: [],
     attemptsByMission: {},
     missionScores: {},
+    currentStreak: 0,
+    bestStreak: 0,
     startedAt: null,
     completedAt: null,
     passCode: null,
@@ -124,6 +130,8 @@ export function loadProgress(customStorage?: StorageLike): ProgressState {
         parsed.missionScores && typeof parsed.missionScores === 'object'
           ? { ...parsed.missionScores }
           : {},
+      currentStreak: typeof parsed.currentStreak === 'number' ? Math.max(0, Math.floor(parsed.currentStreak)) : 0,
+      bestStreak: typeof parsed.bestStreak === 'number' ? Math.max(0, Math.floor(parsed.bestStreak)) : 0,
       startedAt: typeof parsed.startedAt === 'number' ? parsed.startedAt : null,
       completedAt: typeof parsed.completedAt === 'number' ? parsed.completedAt : null,
       passCode: typeof parsed.passCode === 'string' ? parsed.passCode : null,
@@ -172,6 +180,7 @@ export function recordMissionAttempt(state: ProgressState, id: MissionId): Progr
   const prev = state.attemptsByMission[id] ?? 0;
   return {
     ...state,
+    currentStreak: 0,
     attemptsByMission: {
       ...state.attemptsByMission,
       [id]: prev + 1,
@@ -185,6 +194,8 @@ export function recordMissionScore(
   points: number,
   answerTimeMs: number,
   timedOut: boolean,
+  streakBonus = 0,
+  streakCount = 0,
 ): ProgressState {
   if (state.missionScores[id]) return state;
   return {
@@ -195,6 +206,8 @@ export function recordMissionScore(
         points: Math.max(0, Math.round(points)),
         answerTimeMs: Math.max(0, Math.round(answerTimeMs)),
         timedOut,
+        streakBonus: Math.max(0, Math.round(streakBonus)),
+        streakCount: Math.max(0, Math.floor(streakCount)),
       },
     },
   };
@@ -224,7 +237,23 @@ export function completeMission(
   };
 
   if (!already && scoreMeta) {
-    next = recordMissionScore(next, id, scoreMeta.points, scoreMeta.answerTimeMs, scoreMeta.timedOut);
+    const newStreak =
+      scoreMeta.points > 0
+        ? (typeof scoreMeta.streakCount === 'number' ? scoreMeta.streakCount : state.currentStreak + 1)
+        : 0;
+    next = {
+      ...recordMissionScore(
+        next,
+        id,
+        scoreMeta.points,
+        scoreMeta.answerTimeMs,
+        scoreMeta.timedOut,
+        scoreMeta.streakBonus ?? 0,
+        newStreak,
+      ),
+      currentStreak: newStreak,
+      bestStreak: Math.max(state.bestStreak, newStreak),
+    };
   }
 
   return { state: next, newlyCompleted: !already, allDone };

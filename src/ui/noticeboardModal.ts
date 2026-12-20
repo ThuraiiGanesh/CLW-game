@@ -47,8 +47,8 @@ export function createNoticeboardModal(options: {
       <span class="pin-tack" aria-hidden="true"></span>
       <div class="note-icon" aria-hidden="true">⏱️</div>
       <div class="note-copy">
-        <strong>3. Fast + Correct = Top 3!</strong>
-        <span>A <strong>25s timer</strong> starts after scanning. Answer choices are scrambled! 1st-try right = <strong>100–200 pts</strong>; wrong = <strong>0 pts</strong>.</span>
+        <strong>3. Fast + Streaks = Top 3!</strong>
+        <span><strong>25s timer</strong> after scanning, shuffled choices! 1st-try = <strong>100–200 pts</strong> + <strong>+25 pt</strong> streak bonus (2×, 3×, 4×…). Wrong = <strong>0 pts</strong>.</span>
       </div>
     </div>
   `;
