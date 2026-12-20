@@ -6,11 +6,15 @@ import {
   createInitialProgress,
   generatePassCode,
   getArchetype,
+  getTotalAnswerTimeMs,
+  getTotalScore,
   loadProgress,
+  markNoticeboardSeen,
   recordMissionAttempt,
   redeemGoodiePass,
   resetProgress,
   saveProgress,
+  setVisitorProfile,
   type StorageLike,
 } from '../../src/state/progress';
 
@@ -91,5 +95,32 @@ describe('progress state', () => {
       expect(code).toMatch(/^CLW-N16-[A-HJ-NP-Z2-9]{4}$/);
       expect(code).not.toContain('undefined');
     }
+  });
+
+  it('persists visitor profile, noticeboard flag, and mission scores cleanly', () => {
+    const store = makeMemoryStorage();
+    let state = createInitialProgress();
+    state = setVisitorProfile(state, {
+      name: 'Jamie',
+      school: 'NP Sec',
+      phone: '91234567',
+      pdpaConsent: true,
+      signedInAt: 1000,
+    });
+    state = markNoticeboardSeen(state);
+    state = completeMission(state, 'boba', 5000, { points: 180, answerTimeMs: 5000, timedOut: false }).state;
+    state = completeMission(state, 'arcade', 10000, { points: 0, answerTimeMs: 25000, timedOut: false }).state;
+    saveProgress(state, store);
+
+    const loaded = loadProgress(store);
+    expect(loaded.profile?.name).toBe('Jamie');
+    expect(loaded.noticeboardSeen).toBe(true);
+    expect(getTotalScore(loaded)).toBe(180);
+    expect(getTotalAnswerTimeMs(loaded)).toBe(30000);
+
+    const fresh = resetProgress(loaded, store);
+    expect(fresh.profile).toBeNull();
+    expect(fresh.noticeboardSeen).toBe(false);
+    expect(getTotalScore(fresh)).toBe(0);
   });
 });

@@ -201,12 +201,40 @@ button:focus-visible,
   white-space: nowrap;
 }
 
+.hud-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.hud-score-badge {
+  font-family: var(--font-pixel);
+  font-size: 0.5rem;
+  color: #8f5600;
+  background: var(--scanner-bg);
+  border: 1.5px solid var(--np-ink);
+  padding: 0.14rem 0.32rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
 .hud-progress-sub {
-  font-size: 0.68rem;
+  font-size: 0.62rem;
   font-weight: 700;
   color: var(--clw-cobalt);
   letter-spacing: 0.02em;
   line-height: 1;
+  white-space: nowrap;
+}
+
+@media (max-width: 440px) {
+  .hud-pass-btn:not([hidden]) ~ [data-testid='hud-help-btn'] {
+    display: none;
+  }
+  .hud-pass-btn {
+    padding: 0.45rem 0.55rem;
+    font-size: 0.52rem;
+  }
 }
 
 .hud-leds {
@@ -231,14 +259,14 @@ button:focus-visible,
 .hud-actions {
   display: flex;
   align-items: center;
-  gap: var(--sp-2);
+  gap: 0.35rem;
   flex-wrap: nowrap;
 }
 
 .hud-icon-btn {
-  min-width: 44px;
+  min-width: 40px;
   min-height: 44px;
-  padding: 0.45rem 0.55rem;
+  padding: 0.4rem 0.48rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -246,7 +274,7 @@ button:focus-visible,
   box-shadow: var(--px-shadow-sm);
   border-radius: 2px;
   font-family: var(--font-pixel);
-  font-size: 0.58rem;
+  font-size: 0.66rem;
   color: var(--np-ink);
   transition: transform 80ms ease, background-color 120ms ease;
 }
@@ -456,14 +484,102 @@ button:focus-visible,
 
 .title-card {
   width: min(410px, 100%);
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
   background: var(--np-cream);
   box-shadow: var(--px-shadow-lg);
-  padding: var(--sp-5) var(--sp-4);
+  padding: var(--sp-4) var(--sp-4);
   text-align: center;
   display: flex;
   flex-direction: column;
-  gap: var(--sp-3);
+  gap: 0.55rem;
   border-radius: 2px;
+  overscroll-behavior: contain;
+}
+
+.checkin-form {
+  display: grid;
+  gap: 0.5rem;
+  text-align: left;
+  margin-top: 0.15rem;
+}
+
+.checkin-field {
+  display: grid;
+  gap: 0.22rem;
+}
+
+.checkin-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--np-ink);
+}
+
+.req-star {
+  color: var(--violation-red);
+}
+
+.checkin-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.55rem 0.7rem;
+  background: #ffffff;
+  color: var(--np-ink);
+  border: 2.5px solid var(--np-ink);
+  border-radius: 2px;
+  font-family: var(--font-body);
+  font-size: 16px;
+  font-weight: 600;
+  outline: none;
+  box-shadow: inset 0 2px 0 rgba(26, 30, 46, 0.08);
+}
+
+.checkin-input:focus {
+  border-color: var(--clw-cobalt);
+  box-shadow: 0 0 0 3px rgba(30, 90, 168, 0.22);
+}
+
+.checkin-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.45rem 0.55rem;
+  background: var(--np-parchment);
+  border: 2px solid var(--np-ink);
+  font-size: 0.72rem;
+  line-height: 1.32;
+  font-weight: 600;
+  color: var(--np-ink-soft);
+  cursor: pointer;
+}
+
+.checkin-checkbox {
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  flex-shrink: 0;
+  accent-color: var(--clw-cobalt);
+}
+
+.checkin-error {
+  padding: 0.48rem 0.65rem;
+  background: var(--violation-bg);
+  border: 2px solid var(--violation-red);
+  color: var(--violation-deep);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.title-secondary-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.title-lb-btn {
+  width: 100%;
+  min-height: 44px;
+  font-size: 0.62rem;
 }
 
 .title-badge-row {

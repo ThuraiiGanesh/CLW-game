@@ -2,22 +2,30 @@ import './styles/tokens.css';
 import './styles/main.css';
 import './styles/modals.css';
 
+import { submitScore } from './api/leaderboardClient';
 import { sfx } from './audio/sfx';
 import { MISSION_MAP, MISSIONS, type MissionId } from './data/missions';
 import { GameEngine } from './game/engine';
 import {
   completeMission,
+  countFirstTryClears,
   ensureStarted,
+  getTotalAnswerTimeMs,
+  getTotalScore,
   loadProgress,
+  markNoticeboardSeen,
   recordMissionAttempt,
   redeemGoodiePass,
   resetProgress,
   saveProgress,
+  setVisitorProfile,
   type ProgressState,
 } from './state/progress';
 import { createGoodiePassModal } from './ui/goodiePass';
 import { createHud } from './ui/hud';
+import { createLeaderboardModal } from './ui/leaderboardModal';
 import { createMissionModal } from './ui/missionModal';
+import { createNoticeboardModal } from './ui/noticeboardModal';
 import { createTitleScreen } from './ui/titleScreen';
 
 function bootstrap(): void {
@@ -33,6 +41,7 @@ function bootstrap(): void {
   let nearbyStationId: MissionId | null = null;
   let activeModal: { el: HTMLElement; destroy: () => void } | null = null;
   let titleEl: HTMLElement | null = null;
+  let submitting = false;
 
   const syncInputBlock = () => {
     engine.setInputBlocked(titleOpen || guideOpen || activeModal !== null);
@@ -49,6 +58,7 @@ function bootstrap(): void {
   const syncHud = () => {
     hud.update({
       completedIds: state.completedIds,
+      totalScore: getTotalScore(state),
       nearbyStationId,
       muted: state.muted,
       showDpad: state.showDpad,
@@ -57,12 +67,110 @@ function bootstrap(): void {
     engine.setCompletedIds(state.completedIds);
   };
 
+  const maybeSubmitLeaderboardScore = async () => {
+    if (submitting || state.leaderboardSubmitted || state.completedIds.length < MISSIONS.length) return;
+    if (!state.profile) return;
+    submitting = true;
+    try {
+      const res = await submitScore({
+        name: state.profile.name,
+        school: state.profile.school,
+        phone: state.profile.phone,
+        pdpaConsent: state.profile.pdpaConsent,
+        score: getTotalScore(state),
+        totalTimeMs: getTotalAnswerTimeMs(state),
+        firstTryClears: countFirstTryClears(state),
+        passCode: state.passCode ?? 'CLW-N16',
+      });
+      state = {
+        ...state,
+        leaderboardSubmitted: true,
+        submittedRank: res.rank,
+        submittedMode: res.mode,
+        duplicatePhoneNotice: res.duplicatePhone,
+      };
+      saveProgress(state);
+      // If Goodie Pass is currently open, refresh it gently by reopening with rank
+      if (activeModal?.el.dataset.testid === 'goodie-pass-modal') {
+        openGoodiePass();
+      }
+    } finally {
+      submitting = false;
+    }
+  };
+
+  const mountTitleScreen = () => {
+    titleEl?.remove();
+    titleOpen = true;
+    titleEl = createTitleScreen({
+      existingProfile: state.profile,
+      completedCount: state.completedIds.length,
+      onCheckIn: (profile) => {
+        sfx.unlock();
+        sfx.playInteract();
+        state = setVisitorProfile(state, profile);
+        state = ensureStarted(state);
+        saveProgress(state);
+        titleOpen = false;
+        titleEl?.remove();
+        titleEl = null;
+        syncHud();
+        syncInputBlock();
+
+        if (!state.noticeboardSeen) {
+          openNoticeboard();
+        } else if (state.completedIds.length === MISSIONS.length) {
+          hud.showToast('All 6 cleared! Tap PASS to claim your prize!', 2600);
+        } else {
+          hud.showToast(`Welcome back, ${profile.name}!`, 2200);
+        }
+      },
+      onOpenLeaderboard: () => openLeaderboard(),
+    });
+    uiLayer.append(titleEl);
+    syncInputBlock();
+  };
+
+  const openNoticeboard = () => {
+    closeActiveModal();
+    hud.hideToast();
+    guideOpen = false;
+    activeModal = createNoticeboardModal({
+      playerName: state.profile?.name,
+      onStart: () => {
+        sfx.unlock();
+        sfx.playInteract();
+        state = markNoticeboardSeen(state);
+        saveProgress(state);
+        closeActiveModal();
+        hud.showToast('Explore NP LegalTech Street · 6 missions!', 2500);
+      },
+    });
+    uiLayer.append(activeModal.el);
+    syncInputBlock();
+  };
+
+  const openLeaderboard = () => {
+    closeActiveModal();
+    hud.hideToast();
+    guideOpen = false;
+    activeModal = createLeaderboardModal({
+      currentPlayerName: state.profile?.name,
+      currentPlayerScore: state.completedIds.length >= MISSIONS.length ? getTotalScore(state) : undefined,
+      currentRank: state.submittedRank,
+      onClose: closeActiveModal,
+    });
+    uiLayer.append(activeModal.el);
+    syncInputBlock();
+  };
+
   const openGoodiePass = () => {
     closeActiveModal();
     hud.hideToast();
     guideOpen = false;
     activeModal = createGoodiePassModal(state, {
       onClose: closeActiveModal,
+      onOpenLeaderboard: openLeaderboard,
       onRedeem: () => {
         state = redeemGoodiePass(state);
         saveProgress(state);
@@ -73,7 +181,8 @@ function bootstrap(): void {
         state = resetProgress(state);
         engine.resetPlayer();
         syncHud();
-        hud.showToast('Ready for next visitor! 0/6');
+        mountTitleScreen();
+        hud.showToast('Ready for next visitor!', 2000);
       },
     });
     uiLayer.append(activeModal.el);
@@ -87,31 +196,41 @@ function bootstrap(): void {
     guideOpen = false;
     const mission = MISSION_MAP[id];
     const alreadyCleared = state.completedIds.includes(id);
-    activeModal = createMissionModal(mission, alreadyCleared, {
+    activeModal = createMissionModal(mission, alreadyCleared, state.missionScores[id], {
       onClose: closeActiveModal,
       onWrongAttempt: (mid) => {
         state = recordMissionAttempt(state, mid);
         saveProgress(state);
       },
-      onComplete: (mid) => {
-        const res = completeMission(state, mid);
+      onComplete: (mid, scoreMeta) => {
+        const res = completeMission(state, mid, Date.now(), scoreMeta);
         state = res.state;
         saveProgress(state);
         syncHud();
         if (res.allDone && res.newlyCompleted) {
           sfx.playFanfare();
           engine.celebrateStation(mid, true);
-          hud.showToast('6/6 CLEARED! GOODIE PASS UNLOCKED!', 3200);
+          hud.showToast(`6/6 CLEARED! ${getTotalScore(state)} PTS!`, 3200);
+          void maybeSubmitLeaderboardScore();
         } else if (res.newlyCompleted) {
           sfx.playSuccess();
           engine.celebrateStation(mid, false);
-          hud.showToast(`Badge Unlocked: ${MISSION_MAP[mid].badgeName}!`);
+          hud.showToast(
+            scoreMeta.points > 0
+              ? `+${scoreMeta.points} PTS · ${MISSION_MAP[mid].badgeName}!`
+              : `Cleared · ${MISSION_MAP[mid].badgeName}!`,
+          );
         } else {
           sfx.playSuccess();
         }
         return { allDone: res.allDone, completedCount: state.completedIds.length };
       },
-      onOpenPass: openGoodiePass,
+      onOpenPass: () => {
+        if (!state.leaderboardSubmitted) {
+          void maybeSubmitLeaderboardScore();
+        }
+        openGoodiePass();
+      },
     });
     uiLayer.append(activeModal.el);
     syncHud();
@@ -124,6 +243,8 @@ function bootstrap(): void {
       syncHud();
       syncInputBlock();
     },
+    onOpenLeaderboard: openLeaderboard,
+    onOpenNoticeboard: openNoticeboard,
     onToggleDpad: () => {
       state = { ...state, showDpad: !state.showDpad };
       saveProgress(state);
@@ -163,30 +284,8 @@ function bootstrap(): void {
     },
   });
 
-  // Expose title dismiss helper for smooth UX testing
-  titleEl = createTitleScreen({
-    completedCount: state.completedIds.length,
-    onPlay: () => {
-      sfx.unlock();
-      sfx.playInteract();
-      state = ensureStarted(state);
-      saveProgress(state);
-      titleOpen = false;
-      titleEl?.remove();
-      titleEl = null;
-      syncHud();
-      syncInputBlock();
-      if (state.completedIds.length === 0) {
-        hud.showToast('Explore NP LegalTech Street · 6 missions!', 2600);
-      } else if (state.completedIds.length === MISSIONS.length) {
-        hud.showToast('All 6 cleared! Tap GOODIE PASS!', 2600);
-      }
-    },
-  });
-  uiLayer.append(titleEl);
-
   syncHud();
-  syncInputBlock();
+  mountTitleScreen();
   engine.start();
 }
 

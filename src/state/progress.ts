@@ -2,13 +2,34 @@ import { MISSIONS, type MissionId } from '../data/missions';
 
 export const STORAGE_KEY = 'clw_quest_v1';
 
+export interface VisitorProfile {
+  name: string;
+  school: string;
+  phone: string;
+  pdpaConsent: boolean;
+  signedInAt: number;
+}
+
+export interface MissionScoreEntry {
+  points: number;
+  answerTimeMs: number;
+  timedOut: boolean;
+}
+
 export interface ProgressState {
+  profile: VisitorProfile | null;
+  noticeboardSeen: boolean;
   completedIds: MissionId[];
   attemptsByMission: Partial<Record<MissionId, number>>;
+  missionScores: Partial<Record<MissionId, MissionScoreEntry>>;
   startedAt: number | null;
   completedAt: number | null;
   passCode: string | null;
   redeemedAt: number | null;
+  leaderboardSubmitted: boolean;
+  submittedRank: number | null;
+  submittedMode: 'live' | 'local' | null;
+  duplicatePhoneNotice: boolean;
   muted: boolean;
   showDpad: boolean;
 }
@@ -40,12 +61,19 @@ function getSafeStorage(custom?: StorageLike): StorageLike | null {
 
 export function createInitialProgress(): ProgressState {
   return {
+    profile: null,
+    noticeboardSeen: false,
     completedIds: [],
     attemptsByMission: {},
+    missionScores: {},
     startedAt: null,
     completedAt: null,
     passCode: null,
     redeemedAt: null,
+    leaderboardSubmitted: false,
+    submittedRank: null,
+    submittedMode: null,
+    duplicatePhoneNotice: false,
     muted: false,
     showDpad: false,
   };
@@ -76,16 +104,43 @@ export function loadProgress(customStorage?: StorageLike): ProgressState {
       ? Array.from(new Set(parsed.completedIds.filter((id): id is MissionId => VALID_IDS.has(id as MissionId))))
       : [];
 
+    const profile =
+      parsed.profile &&
+      typeof parsed.profile === 'object' &&
+      typeof parsed.profile.name === 'string' &&
+      parsed.profile.name.trim().length > 0
+        ? {
+            name: parsed.profile.name.trim(),
+            school: typeof parsed.profile.school === 'string' ? parsed.profile.school.trim() : '',
+            phone: typeof parsed.profile.phone === 'string' ? parsed.profile.phone.trim() : '',
+            pdpaConsent: Boolean(parsed.profile.pdpaConsent),
+            signedInAt: typeof parsed.profile.signedInAt === 'number' ? parsed.profile.signedInAt : Date.now(),
+          }
+        : null;
+
     return {
+      profile,
+      noticeboardSeen: Boolean(parsed.noticeboardSeen),
       completedIds,
       attemptsByMission:
         parsed.attemptsByMission && typeof parsed.attemptsByMission === 'object'
           ? { ...parsed.attemptsByMission }
           : {},
+      missionScores:
+        parsed.missionScores && typeof parsed.missionScores === 'object'
+          ? { ...parsed.missionScores }
+          : {},
       startedAt: typeof parsed.startedAt === 'number' ? parsed.startedAt : null,
       completedAt: typeof parsed.completedAt === 'number' ? parsed.completedAt : null,
       passCode: typeof parsed.passCode === 'string' ? parsed.passCode : null,
       redeemedAt: typeof parsed.redeemedAt === 'number' ? parsed.redeemedAt : null,
+      leaderboardSubmitted: Boolean(parsed.leaderboardSubmitted),
+      submittedRank: typeof parsed.submittedRank === 'number' ? parsed.submittedRank : null,
+      submittedMode:
+        parsed.submittedMode === 'live' || parsed.submittedMode === 'local'
+          ? parsed.submittedMode
+          : null,
+      duplicatePhoneNotice: Boolean(parsed.duplicatePhoneNotice),
       muted: Boolean(parsed.muted),
       showDpad: Boolean(parsed.showDpad),
     };
@@ -104,6 +159,17 @@ export function saveProgress(state: ProgressState, customStorage?: StorageLike):
   }
 }
 
+export function setVisitorProfile(state: ProgressState, profile: VisitorProfile): ProgressState {
+  return {
+    ...state,
+    profile: { ...profile },
+  };
+}
+
+export function markNoticeboardSeen(state: ProgressState): ProgressState {
+  return { ...state, noticeboardSeen: true };
+}
+
 export function ensureStarted(state: ProgressState, now: number = Date.now()): ProgressState {
   if (state.startedAt !== null) return state;
   return { ...state, startedAt: now };
@@ -120,17 +186,40 @@ export function recordMissionAttempt(state: ProgressState, id: MissionId): Progr
   };
 }
 
+export function recordMissionScore(
+  state: ProgressState,
+  id: MissionId,
+  points: number,
+  answerTimeMs: number,
+  timedOut: boolean,
+): ProgressState {
+  // Never overwrite an already-recorded official mission score on replay
+  if (state.missionScores[id]) return state;
+  return {
+    ...state,
+    missionScores: {
+      ...state.missionScores,
+      [id]: {
+        points: Math.max(0, Math.round(points)),
+        answerTimeMs: Math.max(0, Math.round(answerTimeMs)),
+        timedOut,
+      },
+    },
+  };
+}
+
 export function completeMission(
   state: ProgressState,
   id: MissionId,
   now: number = Date.now(),
+  scoreMeta?: MissionScoreEntry,
 ): { state: ProgressState; newlyCompleted: boolean; allDone: boolean } {
   const already = state.completedIds.includes(id);
   const completedIds = already ? state.completedIds : [...state.completedIds, id];
   const allDone = completedIds.length >= MISSIONS.length;
   const attempts = state.attemptsByMission[id] ?? 0;
 
-  const next: ProgressState = {
+  let next: ProgressState = {
     ...state,
     startedAt: state.startedAt ?? now,
     completedIds,
@@ -142,7 +231,27 @@ export function completeMission(
     passCode: allDone ? (state.passCode ?? generatePassCode(now)) : state.passCode,
   };
 
+  if (!already && scoreMeta) {
+    next = recordMissionScore(next, id, scoreMeta.points, scoreMeta.answerTimeMs, scoreMeta.timedOut);
+  }
+
   return { state: next, newlyCompleted: !already, allDone };
+}
+
+export function getTotalScore(state: ProgressState): number {
+  let total = 0;
+  for (const m of MISSIONS) {
+    total += state.missionScores[m.id]?.points ?? 0;
+  }
+  return total;
+}
+
+export function getTotalAnswerTimeMs(state: ProgressState): number {
+  let total = 0;
+  for (const m of MISSIONS) {
+    total += state.missionScores[m.id]?.answerTimeMs ?? 0;
+  }
+  return total;
 }
 
 export function redeemGoodiePass(state: ProgressState, now: number = Date.now()): ProgressState {

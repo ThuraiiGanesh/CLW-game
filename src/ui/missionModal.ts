@@ -1,11 +1,20 @@
 import { sfx } from '../audio/sfx';
 import { MISSIONS, type MissionData } from '../data/missions';
 import { drawNpcPortrait } from '../game/sprites';
+import {
+  MISSION_TIME_LIMIT_MS,
+  calculateMissionScore,
+  formatTimeSeconds,
+  type MissionScoreResult,
+} from '../state/scoring';
 
 export interface MissionModalCallbacks {
   onClose: () => void;
   onWrongAttempt: (id: MissionData['id']) => void;
-  onComplete: (id: MissionData['id']) => { allDone: boolean; completedCount: number };
+  onComplete: (
+    id: MissionData['id'],
+    scoreMeta: MissionScoreResult & { timedOut: boolean },
+  ) => { allDone: boolean; completedCount: number };
   onOpenPass: () => void;
 }
 
@@ -104,6 +113,7 @@ function buildArtifactContent(mission: MissionData): HTMLElement {
 export function createMissionModal(
   mission: MissionData,
   alreadyCleared: boolean,
+  priorScore: { points: number; answerTimeMs: number } | undefined,
   callbacks: MissionModalCallbacks,
 ): { el: HTMLElement; destroy: () => void } {
   const backdrop = document.createElement('div');
@@ -164,14 +174,37 @@ export function createMissionModal(
     drawNpcPortrait(portraitCanvas, mission.id, isClearedNow, portraitFrameIdx);
   }, 480);
 
+  let timerInterval: number | null = null;
+  let scanTimeout: number | null = null;
+
+  const stopTimer = () => {
+    if (timerInterval !== null) {
+      window.clearInterval(timerInterval);
+      timerInterval = null;
+    }
+  };
+
+  const stopScanTimeout = () => {
+    if (scanTimeout !== null) {
+      window.clearTimeout(scanTimeout);
+      scanTimeout = null;
+    }
+  };
+
   // Dynamic body container so Replay swaps cleanly
   const body = document.createElement('div');
   body.style.display = 'flex';
   body.style.flexDirection = 'column';
-  body.style.gap = '0.75rem';
+  body.style.gap = '0.7rem';
   card.append(body);
 
-  const renderCompletedView = (completedCount: number, allDone: boolean, freshUnlock: boolean) => {
+  const renderCompletedView = (
+    completedCount: number,
+    allDone: boolean,
+    freshUnlock: boolean,
+    earned?: { points: number; answerTimeMs: number; practice?: boolean },
+  ) => {
+    stopTimer();
     isClearedNow = true;
     topicChip.classList.add('is-done');
     topicChip.textContent = `✓ CLEARED · ${mission.topic}`;
@@ -184,7 +217,18 @@ export function createMissionModal(
     banner.dataset.testid = 'mission-success';
     const bTitle = document.createElement('span');
     bTitle.className = 'feedback-title';
-    bTitle.textContent = freshUnlock ? `✓ ${mission.successHeadline}` : '✓ MISSION ALREADY CLEARED';
+    if (earned?.practice) {
+      bTitle.textContent = `✓ PRACTICE CLEAR (${formatTimeSeconds(earned.answerTimeMs)})`;
+    } else if (freshUnlock && earned) {
+      bTitle.textContent =
+        earned.points > 0
+          ? `✓ ${mission.successHeadline} · +${earned.points} PTS (${formatTimeSeconds(earned.answerTimeMs)})`
+          : `✓ ${mission.successHeadline} · 0 PTS (Retry)`;
+    } else if (priorScore) {
+      bTitle.textContent = `✓ CLEARED · ${priorScore.points} PTS EARNED`;
+    } else {
+      bTitle.textContent = '✓ MISSION ALREADY CLEARED';
+    }
     banner.append(bTitle, document.createTextNode(mission.successFeedback));
 
     const badgeCard = document.createElement('div');
@@ -222,8 +266,8 @@ export function createMissionModal(
       const replayBtn = document.createElement('button');
       replayBtn.type = 'button';
       replayBtn.className = 'px-btn px-btn--ghost';
-      replayBtn.textContent = 'REPLAY';
-      replayBtn.addEventListener('click', () => renderActiveMission());
+      replayBtn.textContent = 'PRACTICE REPLAY';
+      replayBtn.addEventListener('click', () => renderActiveMission(true));
       actionRow.append(replayBtn);
     }
 
@@ -231,7 +275,9 @@ export function createMissionModal(
     queueMicrotask(() => (actionRow.querySelector('button') as HTMLButtonElement | null)?.focus());
   };
 
-  const renderActiveMission = () => {
+  const renderActiveMission = (isPractice: boolean) => {
+    stopTimer();
+    stopScanTimeout();
     body.replaceChildren();
 
     const speech = document.createElement('div');
@@ -249,9 +295,94 @@ export function createMissionModal(
     stageLabel.append(labelText, labelStatus);
     stage.append(stageLabel);
 
+    // Timer gauge (revealed right after LegalTech Scan finishes!)
+    const timerBox = document.createElement('div');
+    timerBox.className = 'mission-timer-box';
+    timerBox.dataset.testid = 'mission-timer';
+    timerBox.hidden = true;
+
+    const timerRow = document.createElement('div');
+    timerRow.className = 'mission-timer-row';
+    const timerText = document.createElement('span');
+    timerText.className = 'mission-timer-text';
+    timerText.dataset.testid = 'mission-timer-text';
+    timerText.textContent = '⏱ 25.0s';
+    const timerPts = document.createElement('span');
+    timerPts.className = 'mission-timer-pts';
+    timerPts.textContent = isPractice ? 'PRACTICE' : '+200 PTS';
+    timerRow.append(timerText, timerPts);
+
+    const timerTrack = document.createElement('div');
+    timerTrack.className = 'mission-timer-track';
+    const timerFill = document.createElement('div');
+    timerFill.className = 'mission-timer-fill';
+    timerFill.style.width = '100%';
+    timerTrack.append(timerFill);
+    timerBox.append(timerRow, timerTrack);
+
     let scanned = false;
     let selectedIf = '';
     let selectedThen = '';
+    let hadMistake = false;
+    let timedOut = false;
+    let timerStartPerf = 0;
+    let remainingMs = MISSION_TIME_LIMIT_MS;
+    let lastTickSec = 6;
+
+    const lockZeroPoints = (headline: string, msg: string) => {
+      stopTimer();
+      timerBox.classList.remove('is-warn');
+      timerBox.classList.add('is-danger');
+      timerText.textContent = timedOut ? '⏱ 0.0s' : '✕ 0 PTS';
+      timerPts.textContent = 'RETRY FOR BADGE';
+      timerFill.style.width = '0%';
+
+      feedbackBox.className = 'feedback-box feedback-box--wrong';
+      feedbackBox.dataset.testid = 'wrong-feedback';
+      feedbackBox.replaceChildren();
+      const ft = document.createElement('span');
+      ft.className = 'feedback-title';
+      ft.textContent = `⚠ ${headline} · 0 PTS`;
+      feedbackBox.append(ft, document.createTextNode(`${msg} Pick the right option to clear your badge!`));
+      feedbackBox.hidden = false;
+    };
+
+    const startTimer = () => {
+      timerBox.hidden = false;
+      timerStartPerf = performance.now();
+      remainingMs = MISSION_TIME_LIMIT_MS;
+
+      timerInterval = window.setInterval(() => {
+        const elapsed = performance.now() - timerStartPerf;
+        remainingMs = Math.max(0, MISSION_TIME_LIMIT_MS - elapsed);
+        const pct = (remainingMs / MISSION_TIME_LIMIT_MS) * 100;
+        const preview = calculateMissionScore(remainingMs, hadMistake, false);
+
+        timerText.textContent = `⏱ ${formatTimeSeconds(remainingMs)}`;
+        timerPts.textContent = isPractice ? 'PRACTICE' : `+${preview.points} PTS`;
+        timerFill.style.width = `${pct.toFixed(1)}%`;
+
+        if (remainingMs <= 6000) {
+          timerBox.classList.add('is-danger');
+          timerBox.classList.remove('is-warn');
+          const secCeil = Math.ceil(remainingMs / 1000);
+          if (secCeil > 0 && secCeil < lastTickSec) {
+            lastTickSec = secCeil;
+            sfx.playTick(secCeil <= 3);
+          }
+        } else if (remainingMs <= 12000) {
+          timerBox.classList.add('is-warn');
+        }
+
+        if (remainingMs <= 0) {
+          timedOut = true;
+          hadMistake = true;
+          sfx.playWrong();
+          if (!isPractice) callbacks.onWrongAttempt(mission.id);
+          lockZeroPoints('Time Up!', 'The 25s timer ran out so this mission awards 0 pts.');
+        }
+      }, 100);
+    };
 
     const insightBox = document.createElement('div');
     insightBox.className = 'scan-insight';
@@ -281,7 +412,7 @@ export function createMissionModal(
       stage.classList.add('is-scanning');
       scanBtn.disabled = true;
       scanBtn.textContent = 'SCANNING...';
-      window.setTimeout(() => {
+      scanTimeout = window.setTimeout(() => {
         stage.classList.remove('is-scanning');
         stage.classList.add('is-scanned');
         labelStatus.textContent = 'FLAGGED!';
@@ -290,10 +421,23 @@ export function createMissionModal(
         insightBox.hidden = false;
         choicesWrap.hidden = false;
         sfx.playAlert();
+        startTimer();
       }, 620);
     };
 
     scanBtn.addEventListener('click', revealChoices);
+
+    const handleCorrect = () => {
+      stopTimer();
+      const scoreMeta = calculateMissionScore(remainingMs, hadMistake, timedOut);
+      if (isPractice) {
+        sfx.playSuccess();
+        renderCompletedView(MISSIONS.length, false, false, { ...scoreMeta, practice: true });
+        return;
+      }
+      const result = callbacks.onComplete(mission.id, { ...scoreMeta, timedOut });
+      renderCompletedView(result.completedCount, result.allDone, true, scoreMeta);
+    };
 
     if (mission.artifactKind === 'rule-builder' && mission.ruleBuilder) {
       const rb = mission.ruleBuilder;
@@ -342,7 +486,7 @@ export function createMissionModal(
         b.addEventListener('click', () => {
           selectedIf = opt.id;
           ifBtns.forEach((x) => x.classList.toggle('is-selected', x === b));
-          feedbackBox.hidden = true;
+          if (!hadMistake) feedbackBox.hidden = true;
           syncDeploy();
         });
         ifBtns.push(b);
@@ -358,7 +502,7 @@ export function createMissionModal(
         b.addEventListener('click', () => {
           selectedThen = opt.id;
           thenBtns.forEach((x) => x.classList.toggle('is-selected', x === b));
-          feedbackBox.hidden = true;
+          if (!hadMistake) feedbackBox.hidden = true;
           syncDeploy();
         });
         thenBtns.push(b);
@@ -367,20 +511,13 @@ export function createMissionModal(
 
       deployBtn.addEventListener('click', () => {
         if (selectedIf === rb.correctIf && selectedThen === rb.correctThen) {
-          const result = callbacks.onComplete(mission.id);
-          renderCompletedView(result.completedCount, result.allDone, true);
+          handleCorrect();
         } else {
-          callbacks.onWrongAttempt(mission.id);
+          hadMistake = true;
+          if (!isPractice) callbacks.onWrongAttempt(mission.id);
           sfx.playWrong();
           const msg = rb.wrongByCombo(selectedIf, selectedThen);
-          feedbackBox.className = 'feedback-box feedback-box--wrong';
-          feedbackBox.dataset.testid = 'wrong-feedback';
-          feedbackBox.replaceChildren();
-          const ft = document.createElement('span');
-          ft.className = 'feedback-title';
-          ft.textContent = `⚠ ${msg.headline}`;
-          feedbackBox.append(ft, document.createTextNode(msg.feedback));
-          feedbackBox.hidden = false;
+          lockZeroPoints(msg.headline, msg.feedback);
         }
       });
 
@@ -413,36 +550,26 @@ export function createMissionModal(
         btn.append(key, txt);
         btn.addEventListener('click', () => {
           if (ch.correct) {
-            const result = callbacks.onComplete(mission.id);
-            renderCompletedView(result.completedCount, result.allDone, true);
+            handleCorrect();
           } else {
-            callbacks.onWrongAttempt(mission.id);
+            hadMistake = true;
+            if (!isPractice) callbacks.onWrongAttempt(mission.id);
             sfx.playWrong();
-            feedbackBox.className = 'feedback-box feedback-box--wrong';
-            feedbackBox.dataset.testid = 'wrong-feedback';
-            feedbackBox.replaceChildren();
-            const ft = document.createElement('span');
-            ft.className = 'feedback-title';
-            ft.textContent = `⚠ ${ch.wrongHeadline ?? 'Try Again!'}`;
-            feedbackBox.append(
-              ft,
-              document.createTextNode(`${ch.wrongFeedback ?? ''} Pick another option to clear!`),
-            );
-            feedbackBox.hidden = false;
+            lockZeroPoints(ch.wrongHeadline ?? 'Wrong Answer!', ch.wrongFeedback ?? '');
           }
         });
         choicesWrap.append(btn);
       }
     }
 
-    body.append(speech, stage, scanBtn, insightBox, feedbackBox, choicesWrap);
+    body.append(speech, stage, scanBtn, timerBox, insightBox, feedbackBox, choicesWrap);
     queueMicrotask(() => scanBtn.focus());
   };
 
   if (alreadyCleared) {
     renderCompletedView(MISSIONS.length, false, false);
   } else {
-    renderActiveMission();
+    renderActiveMission(false);
   }
 
   backdrop.append(card);
@@ -458,6 +585,8 @@ export function createMissionModal(
   return {
     el: backdrop,
     destroy() {
+      stopTimer();
+      stopScanTimeout();
       window.clearInterval(portraitInterval);
       window.removeEventListener('keydown', onKey);
     },

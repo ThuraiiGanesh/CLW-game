@@ -3,6 +3,8 @@ import type { Facing } from '../game/sprites';
 
 export interface HudCallbacks {
   onToggleGuide: () => void;
+  onOpenLeaderboard: () => void;
+  onOpenNoticeboard: () => void;
   onToggleDpad: () => void;
   onToggleMute: () => void;
   onOpenPass: () => void;
@@ -15,6 +17,7 @@ export interface HudController {
   root: HTMLElement;
   update: (state: {
     completedIds: MissionId[];
+    totalScore: number;
     nearbyStationId: MissionId | null;
     muted: boolean;
     showDpad: boolean;
@@ -28,6 +31,7 @@ export interface HudController {
 const SVG_DPAD = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3zm2 2v6H5v2h6v6h2v-6h6v-2h-6V5h-2z"/></svg>`;
 const SVG_SOUND_ON = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3V9zm12.5-1.5a6 6 0 0 1 0 9l-1.4-1.4a4 4 0 0 0 0-6.2l1.4-1.4zm2.8-2.8a10 10 0 0 1 0 14.6l-1.4-1.4a8 8 0 0 0 0-11.8l1.4-1.4z"/></svg>`;
 const SVG_SOUND_OFF = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3V9zm13.4 3 3.3-3.3-1.4-1.4L15 10.6l-3.3-3.3-1.4 1.4 3.3 3.3-3.3 3.3 1.4 1.4 3.3-3.3 3.3 3.3 1.4-1.4-3.3-3.3z"/></svg>`;
+const SVG_TROPHY = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3h12v3h3v3c0 2.5-1.8 4.4-4.2 4.8A5.99 5.99 0 0 1 13 17.9V20h4v2H7v-2h4v-2.1A5.99 5.99 0 0 1 7.2 13.8C4.8 13.4 3 11.5 3 9V6h3V3zm0 5H5v1c0 1.2.7 2.2 1.8 2.6-.5-.8-.8-1.7-.8-2.6V8zm12 0v1c0 .9-.3 1.8-.8 2.6 1.1-.4 1.8-1.4 1.8-2.6V8h-1z"/></svg>`;
 
 export function createHud(callbacks: HudCallbacks): HudController {
   const root = document.createElement('div');
@@ -61,10 +65,18 @@ export function createHud(callbacks: HudCallbacks): HudController {
   });
   progressRow.append(progressLabel, leds);
 
+  const metaRow = document.createElement('div');
+  metaRow.className = 'hud-meta-row';
+  const scoreBadge = document.createElement('span');
+  scoreBadge.className = 'hud-score-badge';
+  scoreBadge.dataset.testid = 'hud-score';
+  scoreBadge.textContent = '★ 0 PTS';
   const progressSub = document.createElement('span');
   progressSub.className = 'hud-progress-sub';
-  progressSub.textContent = 'TAP FOR MAP GUIDE';
-  progressBtn.append(progressRow, progressSub);
+  progressSub.textContent = 'MAP GUIDE';
+  metaRow.append(scoreBadge, progressSub);
+
+  progressBtn.append(progressRow, metaRow);
 
   const actions = document.createElement('div');
   actions.className = 'hud-actions';
@@ -73,9 +85,25 @@ export function createHud(callbacks: HudCallbacks): HudController {
   passBtn.type = 'button';
   passBtn.className = 'px-btn px-btn--gold hud-pass-btn';
   passBtn.dataset.testid = 'hud-pass-btn';
-  passBtn.textContent = 'GOODIE PASS';
+  passBtn.textContent = 'PASS';
   passBtn.hidden = true;
   passBtn.addEventListener('click', () => callbacks.onOpenPass());
+
+  const lbBtn = document.createElement('button');
+  lbBtn.type = 'button';
+  lbBtn.className = 'hud-icon-btn';
+  lbBtn.dataset.testid = 'hud-leaderboard-btn';
+  lbBtn.setAttribute('aria-label', 'Open Leaderboard');
+  lbBtn.innerHTML = SVG_TROPHY;
+  lbBtn.addEventListener('click', () => callbacks.onOpenLeaderboard());
+
+  const helpBtn = document.createElement('button');
+  helpBtn.type = 'button';
+  helpBtn.className = 'hud-icon-btn';
+  helpBtn.dataset.testid = 'hud-help-btn';
+  helpBtn.setAttribute('aria-label', 'Open How to Play Noticeboard');
+  helpBtn.textContent = '?';
+  helpBtn.addEventListener('click', () => callbacks.onOpenNoticeboard());
 
   const dpadToggle = document.createElement('button');
   dpadToggle.type = 'button';
@@ -93,7 +121,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
   muteBtn.innerHTML = SVG_SOUND_ON;
   muteBtn.addEventListener('click', () => callbacks.onToggleMute());
 
-  actions.append(passBtn, dpadToggle, muteBtn);
+  actions.append(passBtn, lbBtn, helpBtn, dpadToggle, muteBtn);
   topBar.append(progressBtn, actions);
 
   // Bottom contextual bar
@@ -149,7 +177,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
       try {
         btn.setPointerCapture(e.pointerId);
       } catch {
-        // ignore if unsupported
+        // ignore
       }
       activePointers.set(e.pointerId, b.dir);
       btn.classList.add('is-pressed');
@@ -257,6 +285,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
     update(state) {
       const count = state.completedIds.length;
       progressLabel.textContent = `${count}/${MISSIONS.length}`;
+      scoreBadge.textContent = `★ ${state.totalScore} PTS`;
       const doneSet = new Set(state.completedIds);
       MISSIONS.forEach((m, idx) => {
         ledEls[idx].classList.toggle('is-done', doneSet.has(m.id));
@@ -277,7 +306,9 @@ export function createHud(callbacks: HudCallbacks): HudController {
         hintPill.hidden = true;
         talkBtn.hidden = false;
         talkBtn.replaceChildren();
-        const line1 = document.createTextNode(done ? `VIEW ${m.shortName.toUpperCase()}` : `TALK TO ${m.npcName.toUpperCase()}`);
+        const line1 = document.createTextNode(
+          done ? `VIEW ${m.shortName.toUpperCase()}` : `TALK TO ${m.npcName.toUpperCase()}`,
+        );
         const sub = document.createElement('span');
         sub.className = 'hud-talk-sub';
         sub.textContent = done ? `Cleared · ${m.badgeName}` : m.topic;
@@ -287,7 +318,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
         hintPill.hidden = false;
         hintPill.textContent =
           count === MISSIONS.length
-            ? 'All 6 cleared! Tap GOODIE PASS to claim your prize.'
+            ? 'All 6 cleared! Tap PASS to claim your prize.'
             : 'Tap any glowing [ ! ] shop or the ground to walk';
       }
 

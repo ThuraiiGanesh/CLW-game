@@ -99,6 +99,10 @@ class SfxEngine {
     this.tone(160, 55, 0.14, 'square', 0.08);
     this.tone(320, 120, 0.08, 'triangle', 0.06, 0.02);
   }
+
+  playTick(urgent = false): void {
+    this.tone(urgent ? 880 : 620, urgent ? 740 : 540, 0.045, 'square', 0.028);
+  }
 }
 
 export const sfx = new SfxEngine();

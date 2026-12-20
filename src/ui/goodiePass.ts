@@ -4,12 +4,15 @@ import { drawTrophyFrame } from '../game/sprites';
 import {
   countFirstTryClears,
   getArchetype,
-  getElapsedSeconds,
+  getTotalAnswerTimeMs,
+  getTotalScore,
   type ProgressState,
 } from '../state/progress';
+import { MAX_TOTAL_POINTS, formatTimeSeconds } from '../state/scoring';
 
 export interface GoodiePassCallbacks {
   onClose: () => void;
+  onOpenLeaderboard: () => void;
   onRedeem: () => ProgressState;
   onReset: () => void;
 }
@@ -17,12 +20,6 @@ export interface GoodiePassCallbacks {
 function formatClock(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
-}
-
-function formatDuration(sec: number): string {
-  const m = Math.floor(sec / 60);
-  const s = sec % 60;
-  return m > 0 ? `${m}m ${s}s` : `${s}s`;
 }
 
 export function createGoodiePassModal(
@@ -79,7 +76,9 @@ export function createGoodiePassModal(
   title.textContent = 'CLW CERTIFIED';
   const sub = document.createElement('p');
   sub.className = 'pass-sub';
-  sub.textContent = arch.title;
+  sub.textContent = state.profile
+    ? `${state.profile.name}${state.profile.school ? ` · ${state.profile.school}` : ''}`
+    : arch.title;
   const code = document.createElement('div');
   code.className = 'pass-code';
   code.textContent = `PASS: ${state.passCode ?? 'CLW-N16-OPEN'}`;
@@ -93,25 +92,37 @@ export function createGoodiePassModal(
   stampEl.hidden = state.redeemedAt === null;
   hero.append(stampEl);
 
-  // Stats strip
+  // Stats strip: Score / Rank / Time + 1st-try
+  const totalScore = getTotalScore(state);
+  const totalTimeMs = getTotalAnswerTimeMs(state);
+  const firstTries = countFirstTryClears(state);
+
   const stats = document.createElement('div');
   stats.className = 'pass-stats';
-  const firstTries = countFirstTryClears(state);
-  const elapsed = getElapsedSeconds(state);
   stats.innerHTML = `
     <div class="pass-stat">
-      <span class="pass-stat-val">${MISSIONS.length}/${MISSIONS.length}</span>
-      <span class="pass-stat-label">Missions</span>
+      <span class="pass-stat-val" data-testid="pass-score-val">${totalScore}/${MAX_TOTAL_POINTS}</span>
+      <span class="pass-stat-label">Points</span>
     </div>
     <div class="pass-stat">
-      <span class="pass-stat-val">${firstTries}/${MISSIONS.length}</span>
-      <span class="pass-stat-label">1st-Try</span>
+      <span class="pass-stat-val" data-testid="pass-rank-val">${state.submittedRank ? `#${state.submittedRank}` : `${firstTries}/6`}</span>
+      <span class="pass-stat-label">${state.submittedRank ? 'Board Rank' : '1st-Try'}</span>
     </div>
     <div class="pass-stat">
-      <span class="pass-stat-val">${elapsed > 0 ? formatDuration(elapsed) : 'FAST'}</span>
-      <span class="pass-stat-label">Run Time</span>
+      <span class="pass-stat-val">${totalTimeMs > 0 ? formatTimeSeconds(totalTimeMs) : 'FAST'}</span>
+      <span class="pass-stat-label">Quiz Time</span>
     </div>
   `;
+
+  // Optional duplicate-phone notice
+  if (state.duplicatePhoneNotice) {
+    const dupNote = document.createElement('div');
+    dupNote.className = 'pass-dup-note';
+    dupNote.textContent = '1st official score already locked for this phone — this run was Practice Mode.';
+    card.append(header, hero, dupNote, stats);
+  } else {
+    card.append(header, hero, stats);
+  }
 
   // All 6 earned badges
   const badgesGrid = document.createElement('div');
@@ -119,9 +130,11 @@ export function createGoodiePassModal(
   for (const m of MISSIONS) {
     const tile = document.createElement('div');
     tile.className = 'pass-badge-tile';
+    const ms = state.missionScores[m.id]?.points ?? 0;
     tile.innerHTML = `
       <span class="pass-badge-emoji" aria-hidden="true">${m.badgeIcon}</span>
       <span class="pass-badge-name">${m.badgeName}</span>
+      <span class="pass-badge-pts">${ms} pts</span>
     `;
     badgesGrid.append(tile);
   }
@@ -171,21 +184,22 @@ export function createGoodiePassModal(
   });
   redeemBox.append(redeemBtn, redeemNote);
 
-  // Actions row: Back to Street + Reset for Next Visitor
+  // Actions row: Leaderboard + Explore + Reset
   const actionsRow = document.createElement('div');
   actionsRow.className = 'pass-actions-row';
 
-  const backBtn = document.createElement('button');
-  backBtn.type = 'button';
-  backBtn.className = 'px-btn px-btn--primary';
-  backBtn.textContent = 'EXPLORE STREET';
-  backBtn.addEventListener('click', () => callbacks.onClose());
+  const lbBtn = document.createElement('button');
+  lbBtn.type = 'button';
+  lbBtn.className = 'px-btn px-btn--primary';
+  lbBtn.dataset.testid = 'pass-leaderboard-btn';
+  lbBtn.textContent = '🏆 LEADERBOARD';
+  lbBtn.addEventListener('click', () => callbacks.onOpenLeaderboard());
 
   const resetBtn = document.createElement('button');
   resetBtn.type = 'button';
   resetBtn.className = 'px-btn px-btn--ghost';
   resetBtn.dataset.testid = 'reset-game-btn';
-  resetBtn.textContent = 'PLAY AGAIN / RESET';
+  resetBtn.textContent = 'NEXT VISITOR';
   let confirmReset = false;
   resetBtn.addEventListener('click', () => {
     if (!confirmReset) {
@@ -197,7 +211,7 @@ export function createGoodiePassModal(
     callbacks.onReset();
   });
 
-  actionsRow.append(backBtn, resetBtn);
+  actionsRow.append(lbBtn, resetBtn);
 
   // Pitch footer
   const pitch = document.createElement('div');
@@ -207,7 +221,7 @@ export function createGoodiePassModal(
     Computing + Singapore Tech Law + LegalTech &amp; AI. Ask our booth seniors how to apply!
   `;
 
-  card.append(header, hero, stats, badgesGrid, redeemBox, actionsRow, pitch);
+  card.append(badgesGrid, redeemBox, actionsRow, pitch);
   backdrop.append(card);
 
   // Live clock + trophy sparkle timer
