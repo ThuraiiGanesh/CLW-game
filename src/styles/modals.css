@@ -559,12 +559,13 @@
   width: min(460px, 100%);
   max-height: calc(100dvh - 24px);
   overflow-y: auto;
+  overflow-x: hidden;
   background: linear-gradient(160deg, #f8fbff 0%, #fff6d9 52%, #e1effc 100%);
   border-top: 6px solid #ffffff;
   box-shadow:
     inset 0 3px 0 rgba(133, 196, 232, 0.45),
     var(--px-shadow-lg);
-  padding: var(--sp-4);
+  padding: calc(var(--sp-4) + 6px) var(--sp-4) var(--sp-4);
   display: flex;
   flex-direction: column;
   gap: var(--sp-3);

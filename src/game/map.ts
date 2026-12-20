@@ -261,7 +261,13 @@ export type PropKind =
   | 'vending'
   | 'bikeRack'
   | 'hollyBush'
-  | 'sign';
+  | 'sign'
+  | 'xmasTree'
+  | 'giftPile'
+  | 'candyCane'
+  | 'reindeer'
+  | 'sleigh'
+  | 'gingerbread';
 
 export interface PropPlacement {
   kind: PropKind;
@@ -272,23 +278,80 @@ export interface PropPlacement {
   label?: string;
 }
 
+export function getPropFootprint(p: PropPlacement): { w: number; h: number } {
+  switch (p.kind) {
+    case 'icePond':
+      return { w: 4, h: 2 };
+    case 'hedge':
+      return { w: 3, h: 1 };
+    case 'fountain':
+    case 'sleigh':
+      return { w: 2, h: 1 };
+    case 'cabin':
+    case 'xmasTree':
+    case 'gingerbread':
+      return { w: 2, h: 2 };
+    default:
+      return { w: 1, h: 1 };
+  }
+}
+
 /**
- * Rich Snowy Frost Campus scenery placed exclusively on scenic snowfields
- * (never obstructing trails, plazas, crosswalk, spawn, or interact tiles).
+ * Rich Christmas Snowy Frost Campus scenery placed exclusively on scenic snowfields
+ * with zero overlapping footprints (verified by unit tests in pathfinding.test.ts).
  */
 export const MAP_PROPS: PropPlacement[] = [
+  // === GRAND CHRISTMAS TREES (2x2 footprint: star, garland, blinking ornaments, gifts) ===
+  { kind: 'xmasTree', tileX: 3, tileY: 49, solid: true },
+  { kind: 'xmasTree', tileX: 18, tileY: 42, solid: true },
+  { kind: 'xmasTree', tileX: 6, tileY: 36, solid: true },
+  { kind: 'xmasTree', tileX: 3, tileY: 4, solid: true },
+  { kind: 'xmasTree', tileX: 17, tileY: 6, solid: true },
+
+  // === SANTA SLEIGHS (2x1 footprint: crimson/gold runners & gift sack) ===
+  { kind: 'sleigh', tileX: 15, tileY: 47, solid: true },
+  { kind: 'sleigh', tileX: 15, tileY: 14, solid: true },
+
+  // === RUDOLPH REINDEER (1x1 footprint: antlers, bell collar, blinking red nose) ===
+  { kind: 'reindeer', tileX: 14, tileY: 49, solid: true },
+  { kind: 'reindeer', tileX: 7, tileY: 41, solid: true },
+  { kind: 'reindeer', tileX: 14, tileY: 31, solid: true },
+  { kind: 'reindeer', tileX: 17, tileY: 15, solid: true },
+
+  // === GINGERBREAD CHRISTMAS STALLS (2x2 footprint: gumdrop icing & chimney smoke) ===
+  { kind: 'gingerbread', tileX: 1, tileY: 35, solid: true },
+  { kind: 'gingerbread', tileX: 17, tileY: 12, solid: true },
+
+  // === WRAPPED GIFT PILES (1x1 footprint: crimson/jade/sapphire presents) ===
+  { kind: 'giftPile', tileX: 5, tileY: 50, solid: true },
+  { kind: 'giftPile', tileX: 18, tileY: 44, solid: true },
+  { kind: 'giftPile', tileX: 14, tileY: 41, solid: true },
+  { kind: 'giftPile', tileX: 6, tileY: 38, solid: true },
+  { kind: 'giftPile', tileX: 17, tileY: 30, solid: true },
+  { kind: 'giftPile', tileX: 14, tileY: 17, solid: true },
+  { kind: 'giftPile', tileX: 5, tileY: 6, solid: true },
+  { kind: 'giftPile', tileX: 17, tileY: 8, solid: true },
+
+  // === PEPPERMINT CANDY CANES (1x1 footprint: red/white striped with holly bow) ===
+  { kind: 'candyCane', tileX: 7, tileY: 51, solid: true },
+  { kind: 'candyCane', tileX: 13, tileY: 52, solid: true },
+  { kind: 'candyCane', tileX: 6, tileY: 44, solid: true },
+  { kind: 'candyCane', tileX: 12, tileY: 41, solid: true },
+  { kind: 'candyCane', tileX: 13, tileY: 36, solid: true },
+  { kind: 'candyCane', tileX: 8, tileY: 29, solid: true },
+  { kind: 'candyCane', tileX: 12, tileY: 26, solid: true },
+  { kind: 'candyCane', tileX: 13, tileY: 18, solid: true },
+  { kind: 'candyCane', tileX: 7, tileY: 12, solid: true },
+  { kind: 'candyCane', tileX: 15, tileY: 8, solid: true },
+
   // === LANDMARK WATER & FOUNTAIN ===
   { kind: 'fountain', tileX: 15, tileY: 6, solid: true },
-  // SE frozen pond with wooden footbridge (below Arcade, x=14..17, y=44..45)
   { kind: 'icePond', tileX: 14, tileY: 44, solid: true },
-  // Mid-West frozen pond with wooden footbridge (between Esports & AI Desk, x=2..5, y=18..19)
   { kind: 'icePond', tileX: 2, tileY: 18, solid: true },
 
-  // === MINI ALPINE CAMPUS CABINS (2x2 footprint, peeking behind the trail!) ===
+  // === MINI ALPINE CAMPUS CABINS (2x2 footprint) ===
   { kind: 'cabin', tileX: 1, tileY: 4, solid: true },
   { kind: 'cabin', tileX: 17, tileY: 1, solid: true },
-  { kind: 'cabin', tileX: 17, tileY: 12, solid: true },
-  { kind: 'cabin', tileX: 1, tileY: 35, solid: true },
   { kind: 'cabin', tileX: 16, tileY: 48, solid: true },
 
   // === ZONE SIGNBOARDS (crisp 3x5 pixel bitmap font) ===
@@ -308,10 +371,10 @@ export const MAP_PROPS: PropPlacement[] = [
   { kind: 'snowman', tileX: 14, tileY: 14, solid: true },
   { kind: 'snowman', tileX: 15, tileY: 3, solid: true },
 
-  // === TWINKLING FAIRY-LIGHT HEDGES (3x1 footprint, clear of all trees!) ===
+  // === TWINKLING FAIRY-LIGHT HEDGES (3x1 footprint) ===
   { kind: 'hedge', tileX: 2, tileY: 51, solid: true },
   { kind: 'hedge', tileX: 15, tileY: 52, solid: true },
-  { kind: 'hedge', tileX: 4, tileY: 39, solid: true },
+  { kind: 'hedge', tileX: 3, tileY: 39, solid: true },
   { kind: 'hedge', tileX: 15, tileY: 32, solid: true },
   { kind: 'hedge', tileX: 13, tileY: 29, solid: true },
   { kind: 'hedge', tileX: 2, tileY: 16, solid: true },
@@ -336,7 +399,7 @@ export const MAP_PROPS: PropPlacement[] = [
   { kind: 'bikeRack', tileX: 16, tileY: 41, solid: true },
   { kind: 'bikeRack', tileX: 4, tileY: 36, solid: true },
   { kind: 'bikeRack', tileX: 14, tileY: 24, solid: true },
-  { kind: 'bikeRack', tileX: 6, tileY: 10, solid: true },
+  { kind: 'bikeRack', tileX: 3, tileY: 10, solid: true },
 
   // === FROSTED REST BENCHES ===
   { kind: 'bench', tileX: 13, tileY: 48, solid: true },
@@ -367,31 +430,30 @@ export const MAP_PROPS: PropPlacement[] = [
   { kind: 'hollyBush', tileX: 5, tileY: 52, solid: false },
   { kind: 'hollyBush', tileX: 15, tileY: 49, solid: false },
   { kind: 'hollyBush', tileX: 1, tileY: 42, solid: false },
-  { kind: 'hollyBush', tileX: 18, tileY: 43, solid: false },
+  { kind: 'hollyBush', tileX: 18, tileY: 45, solid: false },
   { kind: 'hollyBush', tileX: 13, tileY: 44, solid: false },
   { kind: 'hollyBush', tileX: 6, tileY: 42, solid: false },
   { kind: 'hollyBush', tileX: 8, tileY: 39, solid: false },
   { kind: 'hollyBush', tileX: 4, tileY: 34, solid: false },
   { kind: 'hollyBush', tileX: 19, tileY: 32, solid: false },
-  { kind: 'hollyBush', tileX: 1, tileY: 33, solid: false },
+  { kind: 'hollyBush', tileX: 1, tileY: 32, solid: false },
   { kind: 'hollyBush', tileX: 17, tileY: 29, solid: false },
   { kind: 'hollyBush', tileX: 12, tileY: 24, solid: false },
   { kind: 'hollyBush', tileX: 6, tileY: 24, solid: false },
   { kind: 'hollyBush', tileX: 19, tileY: 16, solid: false },
   { kind: 'hollyBush', tileX: 14, tileY: 16, solid: false },
   { kind: 'hollyBush', tileX: 1, tileY: 13, solid: false },
-  { kind: 'hollyBush', tileX: 7, tileY: 12, solid: false },
+  { kind: 'hollyBush', tileX: 7, tileY: 11, solid: false },
   { kind: 'hollyBush', tileX: 13, tileY: 9, solid: false },
   { kind: 'hollyBush', tileX: 19, tileY: 8, solid: false },
-  { kind: 'hollyBush', tileX: 2, tileY: 9, solid: false },
+  { kind: 'hollyBush', tileX: 2, tileY: 8, solid: false },
 
-  // === SNOW-CAPPED ALPINE EVERGREEN PINES (spaced cleanly around hedges & tables!) ===
+  // === SNOW-CAPPED ALPINE EVERGREEN PINES (spaced strictly with zero overlap!) ===
   { kind: 'tree', tileX: 1, tileY: 52, solid: true },
   { kind: 'tree', tileX: 5, tileY: 49, solid: true },
   { kind: 'tree', tileX: 19, tileY: 51, solid: true },
   { kind: 'tree', tileX: 19, tileY: 47, solid: true },
-  { kind: 'tree', tileX: 19, tileY: 45, solid: true },
-  { kind: 'tree', tileX: 18, tileY: 41, solid: true },
+  { kind: 'tree', tileX: 19, tileY: 41, solid: true },
   { kind: 'tree', tileX: 1, tileY: 39, solid: true },
   { kind: 'tree', tileX: 7, tileY: 39, solid: true },
   { kind: 'tree', tileX: 2, tileY: 40, solid: true },
@@ -452,41 +514,18 @@ export function buildCollisionGrid(completedIds: Iterable<MissionId> = []): bool
     blocked[23][x] = true;
   }
 
-  // Solid decorative props (only ever block grass/scenery tiles, never walkable trail!)
+  // Solid decorative props (single source of truth via getPropFootprint!)
   for (const p of MAP_PROPS) {
     if (!p.solid) continue;
-    if (p.kind === 'fountain') {
-      blocked[p.tileY][p.tileX] = true;
-      blocked[p.tileY][p.tileX + 1] = true;
-    } else if (p.kind === 'icePond') {
-      for (let dy = 0; dy < 2; dy++) {
-        for (let dx = 0; dx < 4; dx++) {
-          const ty = p.tileY + dy;
-          const tx = p.tileX + dx;
-          if (ty >= 0 && ty < MAP_ROWS && tx >= 0 && tx < MAP_COLS) {
-            blocked[ty][tx] = true;
-          }
-        }
-      }
-    } else if (p.kind === 'cabin') {
-      for (let dy = 0; dy < 2; dy++) {
-        for (let dx = 0; dx < 2; dx++) {
-          const ty = p.tileY + dy;
-          const tx = p.tileX + dx;
-          if (ty >= 0 && ty < MAP_ROWS && tx >= 0 && tx < MAP_COLS) {
-            blocked[ty][tx] = true;
-          }
-        }
-      }
-    } else if (p.kind === 'hedge') {
-      for (let dx = 0; dx < 3; dx++) {
+    const { w, h } = getPropFootprint(p);
+    for (let dy = 0; dy < h; dy++) {
+      for (let dx = 0; dx < w; dx++) {
+        const ty = p.tileY + dy;
         const tx = p.tileX + dx;
-        if (p.tileY >= 0 && p.tileY < MAP_ROWS && tx >= 0 && tx < MAP_COLS) {
-          blocked[p.tileY][tx] = true;
+        if (ty >= 0 && ty < MAP_ROWS && tx >= 0 && tx < MAP_COLS) {
+          blocked[ty][tx] = true;
         }
       }
-    } else if (p.tileY >= 0 && p.tileY < MAP_ROWS && p.tileX >= 0 && p.tileX < MAP_COLS) {
-      blocked[p.tileY][p.tileX] = true;
     }
   }
 
@@ -522,6 +561,12 @@ export interface BakedMapAssets {
   bikeRack: HTMLCanvasElement;
   hollyBush: HTMLCanvasElement;
   signs: Record<string, HTMLCanvasElement>;
+  xmasTree: HTMLCanvasElement[];
+  giftPile: HTMLCanvasElement;
+  candyCane: HTMLCanvasElement;
+  reindeer: HTMLCanvasElement[];
+  sleigh: HTMLCanvasElement[];
+  gingerbread: HTMLCanvasElement[];
 }
 
 function hash2d(x: number, y: number): number {
@@ -1157,6 +1202,318 @@ function bakeSign(label: string): HTMLCanvasElement {
   return c;
 }
 
+function bakeXmasTree(frame: number): HTMLCanvasElement {
+  // Grand snow-dusted Christmas tree with golden star, tinsel garland, blinking ornaments & gifts (32x42)
+  const c = createCanvas(32, 42);
+  const ctx = c.getContext('2d')!;
+
+  ctx.fillStyle = 'rgba(23,36,56,0.2)';
+  ctx.fillRect(4, 36, 24, 5);
+
+  // Trunk
+  drawRectOutline(ctx, 13, 30, 6, 9, PALETTE.bark);
+
+  // Bottom tier (wide lush spruce)
+  ctx.fillStyle = PALETTE.ink;
+  ctx.fillRect(1, 22, 30, 10);
+  ctx.fillStyle = PALETTE.treeDark;
+  ctx.fillRect(2, 23, 28, 8);
+  ctx.fillStyle = PALETTE.treeMid;
+  ctx.fillRect(3, 23, 26, 5);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(2, 23, 6, 2);
+  ctx.fillRect(24, 23, 6, 2);
+
+  // Middle tier
+  ctx.fillStyle = PALETTE.ink;
+  ctx.fillRect(4, 14, 24, 10);
+  ctx.fillStyle = PALETTE.treeDark;
+  ctx.fillRect(5, 15, 22, 8);
+  ctx.fillStyle = PALETTE.treeMid;
+  ctx.fillRect(6, 15, 20, 5);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(5, 15, 5, 2);
+  ctx.fillRect(22, 15, 5, 2);
+
+  // Upper tier
+  ctx.fillStyle = PALETTE.ink;
+  ctx.fillRect(8, 7, 16, 9);
+  ctx.fillStyle = PALETTE.treeMid;
+  ctx.fillRect(9, 8, 14, 7);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(10, 8, 12, 2);
+
+  // Golden tinsel garlands across tiers
+  ctx.fillStyle = PALETTE.gold;
+  ctx.fillRect(8, 12, 15, 1);
+  ctx.fillRect(6, 19, 19, 1);
+  ctx.fillRect(4, 27, 23, 1);
+
+  // Alternating blinking colorful ornaments
+  const baubleCols = frame === 0
+    ? ['#FF5C72', '#FFD166', '#9EE8FA', '#FF5C72', '#FFD166', '#56D8B0', '#9EE8FA']
+    : ['#FFD166', '#9EE8FA', '#FF5C72', '#56D8B0', '#FF5C72', '#FFD166', '#FF5C72'];
+  const spots: Array<[number, number]> = [
+    [13, 11], [19, 11],
+    [9, 18], [16, 17], [22, 19],
+    [6, 26], [13, 25], [20, 26], [25, 28],
+  ];
+  spots.forEach(([sx, sy], i) => {
+    ctx.fillStyle = baubleCols[i % baubleCols.length];
+    ctx.fillRect(sx, sy, 2, 2);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(sx, sy, 1, 1);
+  });
+
+  // Glowing 5-pixel golden topper star
+  ctx.fillStyle = frame === 0 ? '#FFE49E' : '#FFFFFF';
+  ctx.fillRect(15, 0, 2, 7);
+  ctx.fillRect(12, 3, 8, 2);
+  ctx.fillStyle = PALETTE.gold;
+  ctx.fillRect(14, 2, 4, 4);
+
+  // Two tiny wrapped presents nestled under the tree base!
+  drawRectOutline(ctx, 4, 33, 8, 7, PALETTE.red);
+  ctx.fillStyle = PALETTE.gold;
+  ctx.fillRect(7, 34, 2, 5);
+  ctx.fillRect(5, 36, 6, 1);
+
+  drawRectOutline(ctx, 20, 34, 8, 6, PALETTE.jade);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(23, 35, 2, 4);
+  ctx.fillRect(21, 36, 6, 1);
+
+  return c;
+}
+
+function bakeGiftPile(): HTMLCanvasElement {
+  // Stack of 3 festive snow-dusted wrapped presents (18x16)
+  const c = createCanvas(18, 16);
+  const ctx = c.getContext('2d')!;
+
+  ctx.fillStyle = 'rgba(23,36,56,0.18)';
+  ctx.fillRect(1, 13, 16, 3);
+
+  // Crimson gift (bottom left)
+  drawRectOutline(ctx, 1, 6, 9, 8, PALETTE.red);
+  ctx.fillStyle = PALETTE.gold;
+  ctx.fillRect(5, 7, 1, 6);
+  ctx.fillRect(2, 9, 7, 1);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(2, 6, 4, 1);
+
+  // Jade gift (bottom right)
+  drawRectOutline(ctx, 9, 7, 8, 7, PALETTE.jade);
+  ctx.fillStyle = PALETTE.redBright;
+  ctx.fillRect(12, 8, 2, 5);
+  ctx.fillRect(10, 10, 6, 1);
+
+  // Sapphire gift (top center)
+  drawRectOutline(ctx, 5, 1, 8, 7, PALETTE.cobaltLight);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(8, 2, 2, 5);
+  ctx.fillRect(6, 4, 6, 1);
+  ctx.fillStyle = PALETTE.gold;
+  ctx.fillRect(7, 0, 4, 2);
+
+  return c;
+}
+
+function bakeCandyCane(): HTMLCanvasElement {
+  // Classic red/white peppermint candy cane in a snow drift with holly bow (12x22)
+  const c = createCanvas(12, 22);
+  const ctx = c.getContext('2d')!;
+
+  ctx.fillStyle = 'rgba(23,36,56,0.18)';
+  ctx.fillRect(2, 18, 8, 3);
+
+  // Hook outline
+  ctx.fillStyle = PALETTE.ink;
+  ctx.fillRect(2, 1, 8, 5);
+  ctx.fillRect(1, 3, 4, 5);
+  ctx.fillRect(6, 3, 4, 17);
+
+  // Candy cane white core & crimson diagonal stripes
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(2, 3, 2, 4);
+  ctx.fillRect(3, 2, 6, 2);
+  ctx.fillRect(7, 4, 2, 15);
+
+  ctx.fillStyle = PALETTE.red;
+  ctx.fillRect(2, 4, 2, 2);
+  ctx.fillRect(4, 2, 2, 2);
+  ctx.fillRect(7, 5, 2, 2);
+  ctx.fillRect(7, 9, 2, 2);
+  ctx.fillRect(7, 13, 2, 2);
+  ctx.fillRect(7, 17, 2, 2);
+
+  // Cute green holly bow on shaft
+  ctx.fillStyle = PALETTE.jade;
+  ctx.fillRect(4, 9, 3, 2);
+  ctx.fillRect(9, 9, 2, 2);
+  ctx.fillStyle = PALETTE.redBright;
+  ctx.fillRect(7, 9, 2, 2);
+
+  // Snow tuft at base
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(3, 18, 6, 2);
+
+  return c;
+}
+
+function bakeReindeer(frame: number): HTMLCanvasElement {
+  // Cute chestnut Rudolph reindeer with antlers, gold bell collar & blinking red nose (20x20)
+  const c = createCanvas(20, 20);
+  const ctx = c.getContext('2d')!;
+  const earTwitch = frame === 1 ? 1 : 0;
+
+  ctx.fillStyle = 'rgba(23,36,56,0.18)';
+  ctx.fillRect(3, 16, 14, 3);
+
+  // Antlers
+  ctx.fillStyle = PALETTE.barkDark;
+  ctx.fillRect(3, 0, 1, 5);
+  ctx.fillRect(2, 1, 1, 2);
+  ctx.fillRect(4, 2, 2, 1);
+  ctx.fillRect(9, 0, 1, 5);
+  ctx.fillRect(10, 1, 1, 2);
+  ctx.fillRect(7, 2, 2, 1);
+
+  // Legs
+  ctx.fillStyle = PALETTE.ink;
+  ctx.fillRect(6, 14, 3, 5);
+  ctx.fillRect(12, 14, 3, 5);
+  ctx.fillStyle = '#8A5636';
+  ctx.fillRect(7, 14, 1, 4);
+  ctx.fillRect(13, 14, 1, 4);
+
+  // Body
+  drawRectOutline(ctx, 5, 9, 12, 7, '#A86B43');
+  ctx.fillStyle = '#C48A62';
+  ctx.fillRect(6, 10, 9, 2);
+  // White fluffy tail
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(16, 10, 2, 2);
+
+  // Head + ear
+  drawRectOutline(ctx, 2, 4, 8, 7, '#A86B43');
+  ctx.fillStyle = '#8A5636';
+  ctx.fillRect(9, 4 - earTwitch, 2, 2);
+  // Eye
+  ctx.fillStyle = PALETTE.ink;
+  ctx.fillRect(4, 6, 1, 1);
+  // Glowing Rudolph red nose!
+  ctx.fillStyle = frame === 0 ? '#FF4D63' : '#FF8C9B';
+  ctx.fillRect(1, 7, 2, 2);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(1, 7, 1, 1);
+
+  // Red collar & gold bell
+  ctx.fillStyle = PALETTE.red;
+  ctx.fillRect(5, 10, 4, 2);
+  ctx.fillStyle = PALETTE.gold;
+  ctx.fillRect(5, 12, 2, 2);
+
+  return c;
+}
+
+function bakeSleigh(frame: number): HTMLCanvasElement {
+  // Crimson & gold Santa sleigh with curled runners & overflowing gift sack (34x22)
+  const c = createCanvas(34, 22);
+  const ctx = c.getContext('2d')!;
+
+  ctx.fillStyle = 'rgba(23,36,56,0.2)';
+  ctx.fillRect(3, 18, 28, 3);
+
+  // Overflowing presents & sack behind seat
+  drawRectOutline(ctx, 6, 2, 9, 8, '#D6894A');
+  drawRectOutline(ctx, 14, 4, 7, 6, PALETTE.jade);
+  ctx.fillStyle = PALETTE.gold;
+  ctx.fillRect(17, 5, 1, 4);
+  drawRectOutline(ctx, 20, 5, 6, 5, PALETTE.cobaltLight);
+
+  // Crimson sleigh body
+  drawRectOutline(ctx, 3, 9, 25, 8, PALETTE.red);
+  ctx.fillStyle = PALETTE.redBright;
+  ctx.fillRect(4, 10, 23, 2);
+  ctx.fillStyle = PALETTE.gold;
+  ctx.fillRect(4, 14, 23, 2);
+  // Curved front lip
+  ctx.fillStyle = PALETTE.ink;
+  ctx.fillRect(26, 7, 5, 4);
+  ctx.fillStyle = PALETTE.gold;
+  ctx.fillRect(27, 8, 3, 2);
+
+  // Gold curled sleigh runners
+  ctx.fillStyle = PALETTE.ink;
+  ctx.fillRect(2, 17, 30, 3);
+  ctx.fillRect(29, 14, 3, 4);
+  ctx.fillStyle = frame === 0 ? PALETTE.gold : '#FFE49E';
+  ctx.fillRect(3, 18, 28, 1);
+  ctx.fillRect(30, 15, 1, 3);
+  // Runner struts
+  ctx.fillStyle = PALETTE.goldDark;
+  ctx.fillRect(8, 16, 2, 2);
+  ctx.fillRect(21, 16, 2, 2);
+
+  return c;
+}
+
+function bakeGingerbread(frame: number): HTMLCanvasElement {
+  // Cozy gingerbread Christmas stall with icing roof, gumdrops & chimney smoke (34x34)
+  const c = createCanvas(34, 34);
+  const ctx = c.getContext('2d')!;
+
+  ctx.fillStyle = 'rgba(23,36,56,0.2)';
+  ctx.fillRect(2, 29, 30, 4);
+
+  // Chimney + animated smoke puff
+  drawRectOutline(ctx, 24, 3, 5, 7, PALETTE.red);
+  const sy = frame === 0 ? 1 : 0;
+  ctx.fillStyle = 'rgba(255,255,255,0.88)';
+  ctx.fillRect(25, sy, 3, 2);
+  ctx.fillRect(27, sy - 1 > 0 ? sy - 1 : 0, 2, 2);
+
+  // Warm gingerbread walls
+  drawRectOutline(ctx, 3, 13, 28, 18, '#B87240');
+  ctx.fillStyle = '#99592E';
+  ctx.fillRect(4, 27, 26, 3);
+
+  // Icing-covered pitched roof with colorful gumdrops
+  drawRectOutline(ctx, 1, 6, 32, 9, PALETTE.coralDark);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(2, 7, 30, 3);
+  for (let i = 3; i < 30; i += 6) {
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(i, 10, 3, 2);
+  }
+  const gums = ['#FF5C72', '#56D8B0', '#FFD166', '#9EE8FA'];
+  for (let i = 0; i < 5; i++) {
+    ctx.fillStyle = gums[(i + frame) % gums.length];
+    ctx.fillRect(4 + i * 6, 8, 2, 2);
+  }
+
+  // Glowing golden window + peppermint door
+  drawRectOutline(ctx, 6, 17, 9, 8, '#FFFFFF');
+  ctx.fillStyle = '#FFE49E';
+  ctx.fillRect(7, 18, 7, 6);
+  ctx.fillStyle = '#FFF9DF';
+  ctx.fillRect(8, 19, 2, 2);
+  drawRectOutline(ctx, 19, 17, 8, 13, '#FFFFFF');
+  ctx.fillStyle = PALETTE.red;
+  ctx.fillRect(20, 18, 6, 11);
+  ctx.fillStyle = PALETTE.gold;
+  ctx.fillRect(24, 23, 1, 2);
+
+  // Tiny roof wreath
+  ctx.fillStyle = PALETTE.jade;
+  ctx.fillRect(15, 11, 4, 4);
+  ctx.fillStyle = PALETTE.redBright;
+  ctx.fillRect(16, 12, 2, 1);
+
+  return c;
+}
+
 let cachedMapAssets: BakedMapAssets | null = null;
 
 export function getMapAssets(): BakedMapAssets {
@@ -1185,6 +1542,12 @@ export function getMapAssets(): BakedMapAssets {
     bikeRack: bakeBikeRack(),
     hollyBush: bakeHollyBush(),
     signs,
+    xmasTree: [bakeXmasTree(0), bakeXmasTree(1)],
+    giftPile: bakeGiftPile(),
+    candyCane: bakeCandyCane(),
+    reindeer: [bakeReindeer(0), bakeReindeer(1)],
+    sleigh: [bakeSleigh(0), bakeSleigh(1)],
+    gingerbread: [bakeGingerbread(0), bakeGingerbread(1)],
   };
   return cachedMapAssets;
 }

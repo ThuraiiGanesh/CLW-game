@@ -121,6 +121,52 @@ function drawSnowCap(
   }
 }
 
+function drawChristmasLights(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  time: number,
+  step = 6,
+): void {
+  const bulbColors = ['#FF5C72', '#FFD166', '#56D8B0', '#9EE8FA'];
+  const phase = Math.floor(time * 2.6);
+  // Subtle dark wire spanning eave
+  ctx.fillStyle = PALETTE.ink;
+  ctx.fillRect(x, y, w, 1);
+  for (let i = 2; i < w - 2; i += step) {
+    const idx = Math.floor(i / step);
+    const col = bulbColors[(idx + phase) % bulbColors.length];
+    const dip = idx % 2 === 0 ? 1 : 2;
+    ctx.fillStyle = col;
+    ctx.fillRect(x + i, y + dip, 2, 2);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(x + i, y + dip, 1, 1);
+  }
+}
+
+function drawWreath(ctx: CanvasRenderingContext2D, cx: number, cy: number): void {
+  // Cute 7x7 pixel evergreen Christmas wreath with crimson ribbon bow
+  ctx.fillStyle = PALETTE.ink;
+  ctx.fillRect(cx - 3, cy - 2, 7, 5);
+  ctx.fillRect(cx - 2, cy - 3, 5, 7);
+  ctx.fillStyle = PALETTE.treeDark;
+  ctx.fillRect(cx - 2, cy - 2, 5, 5);
+  ctx.fillStyle = PALETTE.treeMid;
+  ctx.fillRect(cx - 2, cy - 2, 4, 2);
+  ctx.fillRect(cx - 2, cy, 1, 2);
+  ctx.fillRect(cx + 2, cy - 1, 1, 2);
+  // Warm holly/ornament center cutout
+  ctx.fillStyle = PALETTE.woodDark;
+  ctx.fillRect(cx - 1, cy - 1, 3, 3);
+  // Tiny crimson bow at top
+  ctx.fillStyle = PALETTE.redBright;
+  ctx.fillRect(cx - 2, cy - 3, 2, 1);
+  ctx.fillRect(cx + 1, cy - 3, 2, 1);
+  ctx.fillStyle = PALETTE.gold;
+  ctx.fillRect(cx, cy - 3, 1, 1);
+}
+
 function drawPottedPlant(ctx: CanvasRenderingContext2D, x: number, y: number): void {
   // Frosty timber planter pot
   ctx.fillStyle = PALETTE.ink;
@@ -235,6 +281,9 @@ function buildBoba(): BuildingRenderer {
   ctx.fillStyle = PALETTE.gold;
   ctx.fillRect(51, 42, 2, 2);
 
+  // Cute Christmas wreath on wooden cabin door!
+  drawWreath(ctx, 49, 44);
+
   // Tiny boba cups on counter
   ctx.fillStyle = '#FAF3E3';
   ctx.fillRect(14, 38, 3, 3);
@@ -263,6 +312,9 @@ function buildBoba(): BuildingRenderer {
       ctx.fillStyle = 'rgba(255,255,255,0.85)';
       ctx.fillRect(x + 26, y - 1 - s, 2, 2);
       ctx.fillRect(x + 36, y - ((s + 2) % 4), 2, 2);
+
+      // Twinkling Christmas lights draped along BobaDrop awning!
+      drawChristmasLights(ctx, x + 3, y + 28, 58, time, 6);
 
       // Status shield on wall
       if (cleared) {
@@ -350,6 +402,9 @@ function buildArcade(): BuildingRenderer {
         ctx.fillRect(bx, y + 6, 2, 2);
         ctx.fillRect(bx, y + 17, 2, 2);
       }
+
+      // Festive twinkling holiday lights across Arcade eave!
+      drawChristmasLights(ctx, x + 4, y + 18, 56, time, 7);
 
       // Inside CRT screen: red warning blink vs golden original star
       if (cleared) {
@@ -445,6 +500,9 @@ function buildEsports(): BuildingRenderer {
       ctx.fillStyle = PALETTE.red;
       ctx.fillRect(x + 53, y + 1 + (1 - wave), 5, 3);
 
+      // Festive twinkling Christmas string lights along Esports canopy edge!
+      drawChristmasLights(ctx, x + 4, y + 21, 56, time, 6);
+
       // Glowing seal on podium
       if (cleared) {
         ctx.fillStyle = PALETTE.jadeLight;
@@ -515,6 +573,9 @@ function buildServer(): BuildingRenderer {
       } else {
         ctx.fillRect(x + 9, y + 4, 4, 4);
       }
+
+      // Festive fairy-light string along KopiGo upper steel lip!
+      drawChristmasLights(ctx, x + 4, y + 19, 56, time, 6);
 
       // Server rack LEDs
       for (let i = 0; i < 4; i++) {
@@ -607,6 +668,9 @@ function buildAiDesk(): BuildingRenderer {
     height: h,
     base: c,
     drawOverlay: (ctx, x, y, time, cleared) => {
+      // Festive Christmas lights along AI Desk canopy underside!
+      drawChristmasLights(ctx, x + 4, y + 17, 48, time, 6);
+
       // Floating hologram scroll above desk
       const bob = Math.round(Math.sin(time * 4) * 1.5);
       const hx = x + 31;
@@ -686,6 +750,10 @@ function buildHq(): BuildingRenderer {
   // Recessed housing for 6-LED Street Status Board above door
   drawRectOutline(ctx, 29, 23, 22, 8, '#141B29');
 
+  // Twin festive Christmas wreaths framing the grand CLW HQ entrance columns!
+  drawWreath(ctx, 25, 36);
+  drawWreath(ctx, 55, 36);
+
   // Welcome mat
   drawRectOutline(ctx, 31, 56, 18, 3, PALETTE.cobalt);
 
@@ -697,6 +765,9 @@ function buildHq(): BuildingRenderer {
     height: h,
     base: c,
     drawOverlay: (ctx, x, y, time, _cleared, completedCount) => {
+      // Twinkling Christmas lights across grand HQ cornice!
+      drawChristmasLights(ctx, x + 4, y + 20, 72, time, 6);
+
       // Live 6-LED status board showing 0/6 -> 6/6 street compliance!
       for (let i = 0; i < 6; i++) {
         const lx = x + 31 + i * 3;

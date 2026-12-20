@@ -53,6 +53,33 @@ interface FloatingJoystick {
   dy: number;
 }
 
+interface SnowFlake {
+  x: number; // normalized [0..1] viewport space
+  y: number; // normalized [0..1] viewport space
+  speed: number; // screen px/sec
+  drift: number; // horizontal sway amplitude px
+  freq: number; // sway angular frequency
+  phase: number;
+  layer: 0 | 1; // 0 = far crisp dot w/ shadow, 1 = hero 5-px '+' crystal flake
+  size: number;
+}
+
+const SNOW_COUNT = 92;
+const FROST_SPARKLES: Array<{ x: number; y: number; phase: number }> = [
+  { x: 46, y: 786, phase: 0.2 },
+  { x: 248, y: 718, phase: 1.4 },
+  { x: 282, y: 726, phase: 2.8 },
+  { x: 112, y: 696, phase: 0.9 },
+  { x: 224, y: 620, phase: 3.7 },
+  { x: 48, y: 540, phase: 2.1 },
+  { x: 274, y: 492, phase: 4.5 },
+  { x: 76, y: 312, phase: 1.7 },
+  { x: 96, y: 300, phase: 3.3 },
+  { x: 238, y: 248, phase: 0.5 },
+  { x: 52, y: 120, phase: 2.9 },
+  { x: 280, y: 116, phase: 4.1 },
+];
+
 const MOVE_SPEED = 96; // world px/sec — snappy finger-joystick movement
 const JOYSTICK_MAX_RADIUS = 42;
 const JOYSTICK_DEADZONE = 6;
@@ -96,6 +123,8 @@ export class GameEngine {
   private camX = 0;
   private camY = 0;
   private hasInitCamera = false;
+  private snowFlakes: SnowFlake[] = [];
+  private reducedMotion = false;
 
   constructor(canvas: HTMLCanvasElement, callbacks: EngineCallbacks) {
     this.canvas = canvas;
@@ -103,6 +132,27 @@ export class GameEngine {
     if (!context) throw new Error('Canvas 2D context unavailable');
     this.ctx = context;
     this.callbacks = callbacks;
+
+    try {
+      this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    } catch {
+      this.reducedMotion = false;
+    }
+
+    // Pre-allocate 92 crisp 2-layer parallax snowflakes (zero GC churn)
+    for (let i = 0; i < SNOW_COUNT; i++) {
+      const hero = i >= 56;
+      this.snowFlakes.push({
+        x: Math.random(),
+        y: Math.random(),
+        speed: hero ? 34 + Math.random() * 28 : 22 + Math.random() * 20,
+        drift: hero ? 10 + Math.random() * 14 : 5 + Math.random() * 8,
+        freq: hero ? 1.1 + Math.random() * 1.1 : 0.7 + Math.random() * 0.8,
+        phase: Math.random() * Math.PI * 2,
+        layer: hero ? 1 : 0,
+        size: hero ? 1 : Math.random() > 0.55 ? 3 : 2,
+      });
+    }
 
     this.handleResize();
     this.bindEvents();
@@ -460,9 +510,22 @@ export class GameEngine {
     this.elapsed += dt;
     if (this.gateBumpCooldown > 0) this.gateBumpCooldown -= dt;
 
-    // Continuous gentle snowfall across the winter campus viewport
+    // Update 2-layer parallax screen-space snowfall
+    if (!this.reducedMotion) {
+      const h = Math.max(1, this.viewH);
+      for (let i = 0; i < this.snowFlakes.length; i++) {
+        const f = this.snowFlakes[i];
+        f.y += (f.speed * dt) / h;
+        if (f.y > 1.03) {
+          f.y = -0.03;
+          f.x = Math.random();
+        }
+      }
+    }
+
+    // Gentle world-space snow flurries alongside crisp screen snowfall
     this.leafTimer += dt;
-    if (this.leafTimer > 0.14) {
+    if (this.leafTimer > 0.22) {
       this.leafTimer = 0;
       this.particles.spawnSnowflake(
         this.camX + Math.random() * (this.viewW / this.scale + 24) - 12,
@@ -732,6 +795,36 @@ export class GameEngine {
             draw: () => ctx.drawImage(signCanvas, Math.round(px + 8 - signCanvas.width / 2), py - 4),
           });
         }
+      } else if (p.kind === 'xmasTree') {
+        items.push({
+          sortY: py + 30,
+          draw: () => ctx.drawImage(this.mapAssets.xmasTree[fairyFrame], px, py - 10),
+        });
+      } else if (p.kind === 'giftPile') {
+        items.push({
+          sortY: py + 13,
+          draw: () => ctx.drawImage(this.mapAssets.giftPile, px - 1, py),
+        });
+      } else if (p.kind === 'candyCane') {
+        items.push({
+          sortY: py + 14,
+          draw: () => ctx.drawImage(this.mapAssets.candyCane, px + 2, py - 6),
+        });
+      } else if (p.kind === 'reindeer') {
+        items.push({
+          sortY: py + 14,
+          draw: () => ctx.drawImage(this.mapAssets.reindeer[fairyFrame], px - 2, py - 4),
+        });
+      } else if (p.kind === 'sleigh') {
+        items.push({
+          sortY: py + 15,
+          draw: () => ctx.drawImage(this.mapAssets.sleigh[fairyFrame], px - 1, py - 6),
+        });
+      } else if (p.kind === 'gingerbread') {
+        items.push({
+          sortY: py + 31,
+          draw: () => ctx.drawImage(this.mapAssets.gingerbread[fairyFrame], px - 1, py - 2),
+        });
       }
     }
 
@@ -786,15 +879,66 @@ export class GameEngine {
       this.drawStationMarker(ctx, s);
     }
 
+    // 5b. Twinkling ground snow-sparkle glints across snowfields & frozen ponds
+    for (const sp of FROST_SPARKLES) {
+      const wave = Math.sin(this.elapsed * 3.2 + sp.phase);
+      if (wave < 0.55) continue;
+      const sx = Math.round(sp.x);
+      const sy = Math.round(sp.y);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(sx - 2, sy, 5, 1);
+      ctx.fillRect(sx, sy - 2, 1, 5);
+      ctx.fillStyle = '#BCE0FA';
+      ctx.fillRect(sx, sy, 1, 1);
+    }
+
     // 6. Particles
     this.particles.render(ctx);
 
     ctx.restore();
 
+    // 6b. Crisp 2-layer parallax screen-space snowfall (with shadow pixels so flakes pop on bright snow!)
+    this.drawParallaxSnow(ctx);
+
     // 7. Floating Virtual Thumbstick rendered crisp in screen space while dragging!
     if (this.joystick) {
       this.drawFloatingJoystick(ctx, this.joystick);
     }
+  }
+
+  private drawParallaxSnow(ctx: CanvasRenderingContext2D): void {
+    const w = this.viewW;
+    const h = this.viewH;
+    const camOffX = this.camX;
+    ctx.save();
+    for (let i = 0; i < this.snowFlakes.length; i++) {
+      const f = this.snowFlakes[i];
+      const parallax = f.layer === 1 ? 0.35 : 0.14;
+      const sway = this.reducedMotion ? 0 : Math.sin(this.elapsed * f.freq + f.phase) * f.drift;
+      const rawX = f.x * w + sway - camOffX * parallax;
+      const sx = Math.round(((rawX % w) + w) % w);
+      const sy = Math.round(f.y * h);
+
+      if (f.layer === 0) {
+        // Cool sky-blue shadow pixel underneath so flake reads crisply on bright white snowfields
+        ctx.fillStyle = 'rgba(127, 178, 216, 0.72)';
+        ctx.fillRect(sx, sy + f.size, f.size, 1);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+        ctx.fillRect(sx, sy, f.size, f.size);
+      } else {
+        // Charming 5-pixel '+' crystal snowflake
+        ctx.fillStyle = 'rgba(127, 178, 216, 0.65)';
+        ctx.fillRect(sx, sy + 2, 2, 2);
+        ctx.fillStyle = '#B8DDF7';
+        ctx.fillRect(sx - 2, sy, 6, 2);
+        ctx.fillRect(sx, sy - 2, 2, 6);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(sx, sy, 2, 2);
+        ctx.fillRect(sx - 1, sy, 4, 1);
+        ctx.fillRect(sx, sy - 1, 1, 4);
+      }
+    }
+    ctx.restore();
   }
 
   private drawChevron(ctx: CanvasRenderingContext2D, cx: number, cy: number, dir: Facing): void {
@@ -839,12 +983,20 @@ export class GameEngine {
     const rightX = (gate.xEnd + 1) * TILE_SIZE;
     const y = gate.y * TILE_SIZE;
 
-    // Twin winter sapphire security pylons with snow caps flanking the trail
+    // Twin festive sapphire security pylons with candy-cane stripes & snow caps flanking the trail
     for (const px of [leftX - 3, rightX - 5]) {
       ctx.fillStyle = '#172438';
       ctx.fillRect(px, y - 4, 8, 18);
       ctx.fillStyle = '#23588C';
       ctx.fillRect(px + 1, y - 3, 6, 16);
+      // Festive candy-cane accent band below beacon light
+      ctx.fillStyle = '#D6334A';
+      ctx.fillRect(px + 1, y + 3, 6, 2);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(px + 1, y + 5, 6, 2);
+      ctx.fillStyle = '#D6334A';
+      ctx.fillRect(px + 1, y + 7, 6, 2);
+      // Fluffy snow cap on top of pylon
       ctx.fillStyle = '#FFFFFF';
       ctx.fillRect(px + 1, y - 4, 6, 1);
       ctx.fillStyle = unlocked ? '#56D8B0' : '#FF6B7D';

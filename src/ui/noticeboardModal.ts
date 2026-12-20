@@ -16,7 +16,7 @@ export function createNoticeboardModal(options: {
   header.className = 'noticeboard-header';
   const heading = document.createElement('h2');
   heading.className = 'noticeboard-title';
-  heading.textContent = '❄️ FROST TOWN NOTICEBOARD';
+  heading.textContent = '🎄 FROST TOWN NOTICEBOARD';
   const greeting = document.createElement('p');
   greeting.className = 'noticeboard-sub';
   greeting.textContent = options.playerName
